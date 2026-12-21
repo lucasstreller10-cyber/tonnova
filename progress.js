@@ -1,5 +1,5 @@
 // Fortschritt: Kraft, Körper, Statistik
-V.fortschritt = () => head('Fortschritt', '', seg('prog', [['kraft', 'Kraft'], ['koerper', 'Körper'], ['statistik', 'Statistik']])) + `<main class="wrap">${{ kraft: pKraft, koerper: pBody, statistik: pStats }[S.prog]()}</main>`;
+V.fortschritt = () => head('Fortschritt', '', seg('prog', [['kraft', 'Kraft'], ...(prof().quiet ? [] : [['koerper', 'Körper']]), ['statistik', 'Statistik']])) + `<main class="wrap">${{ kraft: pKraft, koerper: pBody, statistik: pStats }[prof().quiet && S.prog === 'koerper' ? 'kraft' : S.prog]()}</main>`;
 const range = n => Array.from({ length: n }, (_, i) => Core.addDays(today(), i - n + 1));
 
 function pKraft() {
@@ -40,6 +40,6 @@ function pStats() {
   <section><h2>Sätze pro Muskel</h2><div class="hbs">${mk.map(m => `<div class="hb"><span>${MUSCLES[m]}</span><span class="tr"><span class="z" style="left:${10 / mx * 100}%;width:${10 / mx * 100}%"></span><i style="width:${(ms[m] || 0) / mx * 100}%;background:var(--m3)"></i></span><b class="n" style="text-align:right">${nf(ms[m] || 0)}</b></div>`).join('')}</div><p class="s">Der graue Bereich zeigt 10 bis 20 Sätze pro Woche, für die meisten ein guter Rahmen zum Muskelaufbau. Nebenmuskeln zählen halb.</p></section>
   <section><h2>Volumen pro Woche</h2>${chart('cv', barChart(weeks, { unit: 't', d: 1 }), 200)}${asTable(['Woche ab', 'Tonnen'], [...weeks].reverse().map(x => [x.l, nf(x.y)]))}</section>
   <section><h2>Trainingstage</h2><div class="calb"><div class="cal" role="img" aria-label="${cal.filter(d => did.has(d)).length} Trainingstage in den letzten zwölf Wochen">${cal.map(d => `<i class="${did.has(d) ? 'a' : ''} ${d > today() ? 'fu' : ''}" title="${dShort(d)}"></i>`).join('')}</div></div><p class="s">Zwölf Wochen, jede Spalte eine Woche von Montag bis Sonntag.</p></section>
-  <section><h2>Kalorien, letzte 14 Tage</h2>${lg.length ? `<p>Im Schnitt <b>${nf(av('k'), 0)} kcal</b> und <b>${nf(av('p'), 0)} g Eiweiß</b> an ${lg.length} Tagen mit Einträgen</p>${chart('cf', barChart(fk, { unit: 'kcal', col: 'car', target: t.kcal, fmt: v => nf(v, 0) }), 190)}<p class="s">Gestrichelt: dein Ziel von ${nf(t.kcal, 0)} kcal.</p>` : '<p class="s">Trag dein Essen ein, dann siehst du hier deinen Schnitt.</p>'}</section></div>`;
+  ${prof().quiet ? '<section hidden>' : '<section>'}<h2>Kalorien, letzte 14 Tage</h2>${lg.length ? `<p>Im Schnitt <b>${nf(av('k'), 0)} kcal</b> und <b>${nf(av('p'), 0)} g Eiweiß</b> an ${lg.length} Tagen mit Einträgen</p>${chart('cf', barChart(fk, { unit: 'kcal', col: 'car', target: t.kcal, fmt: v => nf(v, 0) }), 190)}<p class="s">Gestrichelt: dein Ziel von ${nf(t.kcal, 0)} kcal.</p>` : '<p class="s">Trag dein Essen ein, dann siehst du hier deinen Schnitt.</p>'}</section></div>`;
 }
 A.span = d => { S.span = +d.v; render(1); };

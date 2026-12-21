@@ -3,7 +3,7 @@ const acc = () => (window.TonnovaNative || window.TonnovaWeb)?.account;
 let syncState = '', Q = { mode: 'an', mail: '' };
 async function startAccount() {
   const n = window.TonnovaNative || window.TonnovaWeb; if (!n?.startAccount) return;
-  try { const a = await n.startAccount(Store); if (!a) return; a.state(s => { if (s) syncState = s; const b = $('#acc'); if (b) b.innerHTML = accBox(); }); if (!prof() && booted) render(); if (a.user()) a.consent() ? a.begin() : consentSheet(); } catch (e) { console.error('Konto', e); }
+  try { const a = await n.startAccount(Store); if (!a) return; a.state(s => { if (s) syncState = s; const b = $('#acc'); if (b) b.innerHTML = accBox(); if (booted && a.user() && !prof() && !WZ && !sheet.open) render(); }); if (!prof() && booted) render(); if (a.user()) a.consent() ? a.begin() : consentSheet(); } catch (e) { console.error('Konto', e); }
 }
 function accBox() {
   const a = acc(); if (!a || Store.mode === 'demo') return ''; const u = a.user();
@@ -21,21 +21,21 @@ A.account = () => {
   openSheet(neu ? 'Konto anlegen' : 'Anmelden', `${a.apple ? `<button class="b w apple" data-a="acapple">${APPLE}Mit Apple ${neu ? 'registrieren' : 'anmelden'}</button><div class="or">oder mit E-Mail</div>` : ''}
   <form data-s="acgo" class="sb" style="padding:0">${mailField}<label>Passwort<input id="ac-p" name="pw" type="password" autocomplete="${neu ? 'new-password' : 'current-password'}" minlength="${neu ? 8 : 1}" required></label>${neu ? '<p class="s">Mindestens 8 Zeichen.</p>' : ''}<p class="err" id="ac-e" role="alert"></p><button class="b w">${neu ? 'Konto anlegen' : 'Anmelden'}</button></form>
   <div class="hd"><button class="t" data-a="acmode" data-v="${neu ? 'an' : 'neu'}">${neu ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button>${neu ? '' : '<button class="t" data-a="acforgot">Passwort vergessen</button>'}</div>`);
-  $('#ac-m').value = Q.mail;
+  $('#ac-m', sheet).value = Q.mail;
 };
 A.acmode = d => { Q.mode = d.v; A.account(); };
 async function tryAcc(form, f) {
-  const b = form?.querySelector?.('.b') || form, e = $('#ac-e'), old = b.innerHTML; b.disabled = true; b.textContent = 'Einen Moment …'; if (e) e.textContent = '';
-  try { return await f(); } catch (x) { if (x?.code !== 'abgebrochen') { if ($('#ac-e')) $('#ac-e').textContent = x.message || 'Das hat nicht geklappt.'; else toast(x.message || 'Das hat nicht geklappt.'); } return null; } finally { b.disabled = false; b.innerHTML = old; }
+  const b = form?.querySelector?.('.b:not(.l)') || form, e = form?.querySelector?.('.err') || $('.err', sheet), old = b.innerHTML; b.disabled = true; b.textContent = 'Einen Moment …'; if (e) e.textContent = '';
+  try { return await f(); } catch (x) { if (x?.code !== 'abgebrochen') { if (e?.isConnected) e.textContent = x.message || 'Das hat nicht geklappt.'; else toast(x.message || 'Das hat nicht geklappt.'); } return null; } finally { b.disabled = false; b.innerHTML = old; }
 }
-const entered = r => { if (!r) return; Q = { mode: 'an', mail: '' }; r.consent ? firstSync(acc().begin()) : consentSheet(); };
+const entered = r => { if (!r) return; try { localStorage.removeItem('tonnova:gast'); } catch {} Q = { mode: 'an', mail: '' }; r.consent ? firstSync(acc().begin()) : consentSheet(); };
 A.acgo = async (f, form) => { const r = await tryAcc(form, () => Q.mode === 'neu' ? acc().signUp(f.mail.trim(), f.pw) : acc().signIn(f.mail.trim(), f.pw)); entered(r); };
 A.acapple = async (d, b) => entered(await tryAcc(b, () => acc().withApple()));
-A.acforgot = () => { openSheet('Passwort vergessen', `<form data-s="acreset" class="sb" style="padding:0"><p>Du bekommst eine Mail mit einem Link. Darüber legst du ein neues Passwort fest.</p>${mailField}<p class="err" id="ac-e" role="alert"></p><button class="b w">Link schicken</button></form>`, { back: A.account }); $('#ac-m').value = Q.mail; };
-A.acreset = async (f, form) => { if (await tryAcc(form, async () => { await acc().forgot(f.mail.trim()); return true; })) openSheet('Schau in dein Postfach', `<p>Gibt es zu <b style="overflow-wrap:anywhere">${esc(Q.mail)}</b> ein Konto, ist jetzt eine Mail mit einem Link unterwegs. Schau auch im Spam-Ordner nach.</p><p>Leg über den Link ein neues Passwort fest und melde dich damit hier an.</p><button class="b w" data-a="account">Zur Anmeldung</button>`); };
+A.acforgot = () => { openSheet('Passwort vergessen', `<form data-s="acreset" class="sb" style="padding:0"><p>Du bekommst eine Mail mit einem Link. Darüber legst du ein neues Passwort fest.</p>${mailField}<p class="err" id="ac-e" role="alert"></p><button class="b w">Link schicken</button></form>`, { back: prof() ? A.account : null }); $('#ac-m', sheet).value = Q.mail; };
+A.acreset = async (f, form) => { if (await tryAcc(form, async () => { await acc().forgot(f.mail.trim()); return true; })) openSheet('Schau in dein Postfach', `<p>Gibt es zu <b style="overflow-wrap:anywhere">${esc(Q.mail)}</b> ein Konto, ist jetzt eine Mail mit einem Link unterwegs. Schau auch im Spam-Ordner nach.</p><p>Leg über den Link ein neues Passwort fest und melde dich damit hier an.</p><button class="b w" data-a="${prof() ? 'account' : 'sheetclose'}">Zur Anmeldung</button>`); };
 
 function consentSheet() {
-  openSheet('Deine Daten im Konto', `<p>Tonnova speichert Training, Ernährung, Gewicht, Schlaf und Schritte in deinem Konto, damit sie gesichert und auf deinen Geräten verfügbar sind. Dazu gehören Angaben zu deiner Gesundheit. Sie liegen in einer Datenbank bei Google (Firebase) in Frankfurt und werden nicht für Werbung genutzt.</p><p>Mit dem Löschen des Kontos ziehst du die Einwilligung zurück, und die Daten im Konto werden entfernt.</p>${acc().privacyUrl ? `<p><a href="${esc(acc().privacyUrl)}" target="_blank" rel="noopener">Datenschutzerklärung</a></p>` : ''}<button class="b w" data-a="acyes">Einwilligen und abgleichen</button><button class="b l w" data-a="acno">Nicht einwilligen und abmelden</button>`);
+  openSheet('Deine Daten im Konto', `<p>Tonnova speichert Training, Ernährung, Gewicht, Schlaf, Schritte und angegebene Krankheiten und Unverträglichkeiten in deinem Konto, damit sie gesichert und auf deinen Geräten verfügbar sind. Dazu gehören Angaben zu deiner Gesundheit. Sie liegen in einer Datenbank bei Google (Firebase) in Frankfurt und werden nicht für Werbung genutzt.</p><p>Mit dem Löschen des Kontos ziehst du die Einwilligung zurück, und die Daten im Konto werden entfernt.</p>${acc().privacyUrl ? `<p><a href="${esc(acc().privacyUrl)}" target="_blank" rel="noopener">Datenschutzerklärung</a></p>` : ''}<button class="b w" data-a="acyes">Einwilligen und abgleichen</button><button class="b l w" data-a="acno">Nicht einwilligen und abmelden</button>`);
 }
 A.acyes = async (d, b) => firstSync(await tryAcc(b, () => { const p = acc().agree(); return p.then(ok => ok ? true : false); }));
 A.acno = async () => { await acc().signOut(true).catch(() => {}); closeSheet(); if (booted) render(1); toast('Abgemeldet. Deine Daten bleiben nur auf diesem Gerät.'); };
@@ -45,6 +45,6 @@ async function firstSync(p) {
 }
 A.accsync = async () => { const ok = await acc().sync.run(); toast(ok ? 'Alles gesichert' : 'Keine Verbindung. Die App versucht es später wieder.'); };
 A.accout = async (d, b) => { if (D.main.active) return toast('Beende zuerst dein laufendes Training.'); const r = await tryAcc(b, () => acc().signOut()); if (r === false) $('#accx').innerHTML = `<p>${acc().sync.open()} Änderungen sind noch nicht im Konto. Beim Abmelden gehen sie verloren.</p><div class="btns"><button class="b" data-a="accsync">Erneut versuchen</button><button class="b l" data-a="accforce">Trotzdem abmelden</button></div>`; else if (r) toast('Abgemeldet. Deine Daten bleiben im Konto.'); };
-A.accforce = async () => { await acc().signOut(true); toast('Abgemeldet'); };
+A.accforce = async () => { await acc().signOut(true); if (!prof()) render(); toast('Abgemeldet'); };
 A.accdel = () => { const m = acc().user().email; $('#accx').innerHTML = `<form data-s="accdel2" class="sb" style="padding:0;gap:14px"><p>Das löscht dein Konto und alle Daten darin sowie auf diesem Gerät. Es lässt sich nicht rückgängig machen. Sichere deine Daten vorher, wenn du sie behalten willst.</p>${m ? '<label>Passwort zur Bestätigung<input id="ac-d" name="pw" type="password" autocomplete="current-password" required></label>' : ''}<p class="err" id="ac-e" role="alert"></p><div class="btns"><button class="b">Konto endgültig löschen</button><button type="button" class="b l" data-a="profile">Abbrechen</button></div></form>`; $('#accx').scrollIntoView({ block: 'center' }); };
 A.accdel2 = async (f, form) => { if (await tryAcc(form, async () => { await acc().remove(f.pw); return true; })) { closeSheet(); toast('Dein Konto ist gelöscht'); } };

@@ -212,3 +212,16 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .apple{background:light-dark(#000,#fff);color:light-dark(#fff,#000)}.or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:14px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 
 #accx:empty{display:none}
+
+/* Start, Auswahl und Ernährungsplan */
+.start main{gap:22px;padding-top:12px}.start{min-height:80dvh}
+.hi{display:grid;justify-items:center;text-align:center;gap:10px;padding:clamp(20px,7vh,64px) 0 8px}.hi svg{width:84px;height:84px;fill:var(--acc);margin-bottom:8px}.hi h1{font-size:clamp(30px,8.4vw,40px)}
+.wz{display:flex;align-items:center;gap:16px;min-height:44px}.wz .tr{flex:1;margin-right:20px}
+.choice{display:grid;gap:14px}.choice button{display:grid;grid-template-columns:96px minmax(0,1fr) 22px;align-items:center;gap:16px;background:var(--card);box-shadow:var(--edge);border-radius:32px;padding:18px 18px 18px 16px;transition:transform .18s var(--ease)}.choice button:active{transform:scale(.98)}
+.choice img{width:96px;height:96px;object-fit:contain}.choice b{display:block;font-size:20px;letter-spacing:-.02em;margin-bottom:4px}.choice .s{font-size:15px;display:block}.choice .i{color:var(--mut)}
+@media(min-width:700px){.choice{grid-template-columns:repeat(2,minmax(0,1fr))}.start .choice{grid-template-columns:minmax(0,1fr)}}
+.days.wd{grid-template-columns:repeat(7,minmax(0,1fr))}.days.wd button{align-content:end;gap:4px;font-size:12px}.days.wd span{font-size:15px}
+.row.pl .fi{opacity:.75}.row.pl .rnd{background:var(--accbg);color:var(--acc)}
+.seg button:nth-child(4),.seg:has(button:nth-child(4)) button{font-size:14px;padding-inline:2px}.seg i{font-style:normal;font-size:11px;font-weight:700;margin-left:3px;padding:1px 5px;border-radius:9px;background:var(--accbg);color:var(--acc)}
+.pn{gap:10px}.ul{display:grid;gap:6px}.ul li{padding-left:18px;position:relative}.ul li::before{content:"";position:absolute;left:3px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.panel.warn{box-shadow:inset 0 0 0 2px var(--err),var(--edge)}a{color:var(--acc)}

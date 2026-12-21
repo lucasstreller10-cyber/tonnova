@@ -6,7 +6,9 @@ const prof = () => D.main.profile, today = () => Core.today();
 const allEx = () => EXERCISES.concat(D.main.exercises?.list || []);
 const exBy = id => allEx().find(e => e.id === id);
 const allFoods = () => Store.all('foods').concat(FOODS), foodBy = id => D.foods[id] || FOODS.find(f => f.id === id) || FoodDB.byId(id);
-const allRec = () => Store.all('recipes').concat(RECIPES), recBy = id => allRec().find(r => r.id === id), recSum = r => Core.recipeSum(r, foodBy);
+// Rezepte immer passend zu Ernährungsweise, Unverträglichkeiten und Krankheiten zeigen
+const fitted = new Map(), fitRec = r => { const o = D.main.diet; if (!o || !r) return r; const k = r.id + JSON.stringify([o.diet, o.al, o.co, o.no]); if (r.own || !fitted.has(k)) { if (fitted.size > 900) fitted.clear(); fitted.set(k, Meal.adapt(r, Meal.ban(o))); } return fitted.get(k); };
+const allRec = () => Store.all('recipes').concat(RECIPES).map(fitRec), recBy = id => fitRec(D.recipes[id] || RECIPES.find(r => r.id === id)), recSum = r => Core.recipeSum(r, foodBy);
 const workouts = () => Store.all('workouts').sort((a, b) => b.start - a.start), strength = () => workouts().filter(w => w.ex);
 const plans = () => D.main.plans || { list: [], active: null }, plan = () => plans().list.find(p => p.id === plans().active) || plans().list[0] || null;
 const day = (d = S.date) => D.days[d] || {};
@@ -24,14 +26,15 @@ const head = (title, sub = '', extra = '') => `<header class="plain"><div class=
 function render(keep) {
   const y = scrollY; 
   $('#nav').hidden = !prof(); if (!prof()) return $('#app').innerHTML = V.start();
-  $('#nav').innerHTML = `<div class="tabs">${TABS.map(([k, l, i]) => `<button data-a="tab" data-v="${k}" ${S.tab === k || (k === 'essen' && S.tab === 'rezepte') ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('')}</div><button class="plus" data-a="quickadd" aria-label="Schnell eintragen">${ic('plus')}</button>`;
+  $('#nav').innerHTML = `<div class="tabs">${TABS.filter(t => !prof().quiet || t[0] !== 'essen').map(([k, l, i]) => `<button data-a="tab" data-v="${k}" ${S.tab === k || (k === 'essen' && S.tab === 'rezepte') ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('')}</div><button class="plus" data-a="quickadd" aria-label="Schnell eintragen">${ic('plus')}</button>`;
   const note = Store.mode === 'demo' ? `<div class="note"><div class="wrap"><span>Beispieldaten, nichts wird gespeichert.</span><button class="t" data-a="demooff" style="color:inherit;text-decoration:underline">Beenden</button></div></div>` : Store.mode === 'lokal' && !window.TonnovaNative && !window.TonnovaWeb?.installed() ? `<div class="note"><div class="wrap">Deine Einträge werden nur auf diesem Gerät gespeichert.</div></div>` : '';
+  if (prof().quiet && ['essen', 'rezepte'].includes(S.tab)) S.tab = 'heute';
   $('#app').innerHTML = note + V[S.tab]();
   if (S.tab === 'heute') S.barSeen = today() + weekCount() + Core.sum(day(today()).food || []).k; drawCharts(); scrollTo(0, keep ? y : 0);
 }
 A.tab = d => { const go = () => { S.tab = d.v; S.date = today(); render(); hash(); }; if (document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches && !document.hidden) document.startViewTransition(go).finished.catch(() => {}); else go(); };
 A.quickadd = () => { const act = D.main.active, nx = Core.nextDay(plan(), workouts()), q = [['dumbbell', act ? 'Training fortsetzen' : 'Training starten', act ? 'data-a="resume"' : nx ? `data-a="startday" data-d="${nx.id}"` : 'data-a="startfree"'], ['salat', 'Essen eintragen', `data-a="addfood" data-date="${today()}"`], ['wasser', 'Glas Wasser', 'data-a="quickwater"'], ['waage', 'Gewicht', 'data-a="weigh"'], ['mond', 'Schlaf und Schritte', 'data-a="health"'], ['laufschuh', 'Ausdauer', 'data-a="cardio"']];
-  openSheet('Was möchtest du eintragen?', `<div class="quick">${q.map(([i, l, a]) => `<button ${a}><img class="fi" src="img/${i}.webp" width="52" height="52" alt="">${l}</button>`).join('')}</div>`); };
+  openSheet('Was möchtest du eintragen?', `<div class="quick">${q.filter(x => !prof().quiet || !['salat', 'waage'].includes(x[0])).map(([i, l, a]) => `<button ${a}><img class="fi" src="img/${i}.webp" width="52" height="52" alt="">${l}</button>`).join('')}</div>`); };
 A.quickwater = () => { closeSheet(); A.water({ date: today(), n: 250 }); toast(`${nf((day(today()).water || 0) / 1000, 2)} l Wasser heute`, () => A.water({ date: today(), n: -250 })); };
 A.seg = d => { S[d.k] = d.v; render(); };
 A.sheetclose = closeSheet; A.sheetback = () => sheetBack?.();
@@ -49,20 +52,21 @@ const weekDots = () => { const s = Core.weekStart(today()), did = new Set(workou
 const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'; };
 V.heute = () => {
   const p = prof(), pl = plan(), next = Core.nextDay(pl, workouts()), act = D.main.active, n = weekCount(), did = workouts().filter(w => w.date === today()), d = day(today()), t = goalT(), s = Core.sum(d.food || []);
-  const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id)).slice(0, 2);
+  const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id) && !(p.quiet && ['fast', 'slow', 'bulk', 'protein'].includes(x.id))).slice(0, 2);
   const title = act ? esc(act.name) : did.length ? `${esc(did[0].name)} geschafft` : next ? esc(next.name) : 'Freies Training';
   const sub = act ? 'Dein Training läuft' : did.length ? (next ? `Als Nächstes: ${esc(next.name)}` : 'Jetzt ist Erholung dran.') : next ? `${next.ex.length} Übungen, etwa ${minutes(next)} Minuten` : 'Leg einen Plan an oder trainiere einfach los.';
-  const disc = dayDisc([{ p: n / p.days, label: 'Training', value: `${n} von ${p.days}`, note: 'diese Woche', a: 'tab', v: 'training' }, { p: s.k / t.kcal, label: 'Essen', value: nf(s.k, 0), note: `von ${nf(t.kcal, 0)} kcal`, a: 'tab', v: 'essen' },
+  const disc = dayDisc([{ p: n / p.days, label: 'Training', value: `${n} von ${p.days}`, note: 'diese Woche', a: 'tab', v: 'training' }, p.quiet ? { p: (d.sleep || 0) / (p.sleepGoal || 480), label: 'Schlaf', value: d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen', em: !d.sleep, a: 'health' } : { p: s.k / t.kcal, label: 'Essen', value: nf(s.k, 0), note: `von ${nf(t.kcal, 0)} kcal`, a: 'tab', v: 'essen' },
     { p: (d.steps || 0) / (p.stepGoal || 8000), label: 'Schritte', value: d.steps != null ? nf(d.steps, 0) : 'Eintragen', em: d.steps == null, note: d.steps != null ? `von ${nf(p.stepGoal || 8000, 0)}` : '', a: 'health' }], S.barSeen === today() + n + s.k);
   return `<header class="field hero"><div class="wrap"><div class="top"><div><p class="s">${dLong(today())}</p><h1>${hello()}</h1></div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>${disc}</div></header>
   <main class="wrap" style="padding-top:4px"><div class="next"><div class="hd"><div><p class="s">${act || did.length ? 'Heute' : 'Als Nächstes'}</p><h2>${title}</h2><p class="s">${sub}</p></div><span class="mark"><img class="fi" src="img/dumbbell.webp" width="50" height="50" alt=""></span></div>
   <div class="week" role="img" aria-label="${n} von ${p.days} Trainings diese Woche">${weekDots()}</div>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div>
   ${tips.length ? `<section><h2>Für dich heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
+  ${p.quiet ? '' : todayPlan()}
   <section><div class="hd"><h2>Dein Tag</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="bento">
-    <div class="tile wide" style="min-height:0;gap:14px"><div class="hd"><span class="k">${ic('food')}Nährwerte</span><button class="rnd" data-a="addfood" data-date="${today()}" aria-label="Essen eintragen">${ic('plus')}</button></div>${macroBars(s, t)}</div>
+    ${p.quiet ? '' : `<div class="tile wide" style="min-height:0;gap:14px"><div class="hd"><span class="k">${ic('food')}Nährwerte</span><button class="rnd" data-a="addfood" data-date="${today()}" aria-label="Essen eintragen">${ic('plus')}</button></div>${macroBars(s, t)}</div>`}
     ${waterTile(today())}
     <button class="tile" data-a="health"><span class="k">${ic('moon')}Schlaf</span><span><b ${d.sleep ? '' : 'class="em"'}>${d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen'}</b>${track(d.sleep || 0, p.sleepGoal || 480)}</span></button>
-    <button class="tile wide" style="min-height:0;grid-template-columns:auto 1fr;gap:20px;align-items:center" data-a="weigh"><span><span class="k">${ic('scale')}Gewicht</span><b>${nf(lastKg())} <small>kg</small></b></span>${spark(Object.keys(D.days).filter(k => D.days[k].kg).sort().slice(-20).map(k => D.days[k].kg))}</button></div></section></main>`;
+    ${p.quiet ? '' : `<button class="tile wide" style="min-height:0;grid-template-columns:auto 1fr;gap:20px;align-items:center" data-a="weigh"><span><span class="k">${ic('scale')}Gewicht</span><b>${nf(lastKg())} <small>kg</small></b></span>${spark(Object.keys(D.days).filter(k => D.days[k].kg).sort().slice(-20).map(k => D.days[k].kg))}</button>`}</div></section></main>`;
 };
 const macroBars = (s, t) => `<div class="mac">${[['p', 'Eiweiß'], ['c', 'Kohlenhydrate'], ['f', 'Fett']].map(([k, l]) => `<div><span class="s">${l}</span><span><b>${Math.round(s[k])}</b> <small>/ ${t[k]} g</small></span>${track(s[k], t[k], 'acc')}</div>`).join('')}</div>`;
 const waterTile = d => { const w = day(d).water || 0; return `<div class="tile"><span class="fill" style="height:${pct(w, 2500)}%"></span><div class="hd"><span class="k">${ic('drop')}Wasser</span></div><div class="hd"><b>${nf(w / 1000, 2)} <small>l</small></b><button class="rnd" data-a="water" data-date="${d}" data-n="250" aria-label="250 ml mehr">${ic('plus')}</button></div></div>`; };
@@ -209,10 +213,11 @@ A.saveplan = () => {
 /* ---------- Profil ---------- */
 A.profile = () => {
   const p = prof(), t = goalT();
-  openSheet('Profil', `<div id="acc">${accBox()}</div><form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
+  openSheet('Profil', `<div id="acc">${accBox()}</div>${p.quiet ? '' : `<button class="row panel" style="display:flex" data-a="assist"><span class="g"><b>Ernährung und Unverträglichkeiten</b><span class="s">${dietLine()}</span></span>${ic('right')}</button>`}<form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
   <div class="f2"><label>Schritte am Tag<input id="pf-st" name="stepGoal" inputmode="numeric" value="${p.stepGoal || 8000}"></label><label>Schlafziel in Stunden<input id="pf-sl" name="sleepGoal" inputmode="decimal" value="${nf((p.sleepGoal || 480) / 60)}"></label></div>
   <label>Gewicht deiner Langhantel<select id="pf-bar" name="bar">${[20, 15, 10, 7.5].map(b => `<option value="${b}" ${b === (p.bar || 20) ? 'selected' : ''}>${nf(b)} kg</option>`).join('')}</select></label>
-  <label class="sw">Eigene Kalorien- und Nährwertziele<input type="checkbox" id="pf-own" name="ownOn" data-i="own" ${p.own ? 'checked' : ''}></label>
+  <label class="sw">Essen, Kalorien und Gewicht ausblenden<input type="checkbox" id="pf-q" name="quiet" ${p.quiet ? 'checked' : ''}></label>
+  <label class="sw" ${p.quiet ? 'hidden' : ''}>Eigene Kalorien- und Nährwertziele<input type="checkbox" id="pf-own" name="ownOn" data-i="own" ${p.own ? 'checked' : ''}></label>
   <div id="ownbox" ${p.own ? '' : 'hidden'}><div class="f2">${[['kcal', 'Kalorien'], ['p', 'Eiweiß g'], ['c', 'Kohlenhydrate g'], ['f', 'Fett g']].map(([k, l]) => `<label>${l}<input id="pf-o${k}" name="o${k}" inputmode="numeric" value="${t[k]}"></label>`).join('')}</div></div>
   <button class="b w foot" style="position:static">Speichern</button></form>
   <section><h2>Aussehen</h2><div class="seg" style="margin:0">${[['auto', 'Wie das Handy'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([v, l]) => `<button type="button" data-a="look" data-v="${v}" aria-pressed="${Look.v === v}">${l}</button>`).join('')}</div></section>
@@ -222,14 +227,15 @@ A.profile = () => {
   <button class="t" data-a="wipe1">${ic('trash')}Alle Einträge löschen</button><div id="wipe"></div><claude-share></claude-share></section>
   <p class="s">Kalorien nach Mifflin-St Jeor, Maximalkraft nach Epley. Das sind Schätzungen und kein ärztlicher Rat. Sprich bei Beschwerden, Vorerkrankungen oder in der Schwangerschaft vorher mit deiner Ärztin oder deinem Arzt.</p><p class="s">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, CC BY 4.0, dazu eigene Richtwerte. Markenprodukte: Open Food Facts, ODbL. Bilder: Microsoft Fluent Emoji, MIT. <a href="lizenzen/" target="_blank" rel="noopener">Lizenzen</a></p>`);
 };
+const dietLine = () => { const o = D.main.diet; if (!o) return 'Noch nichts angegeben'; return esc([Meal.DIET[o.diet]?.[0], ...(o.al || []).map(a => 'ohne ' + Meal.ALLERGY[a][0]), ...(o.co || []).map(c => Meal.COND[c].n)].join(', ')); };
 A.look = (d, b) => { Look.set(d.v); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
 I.own = (_, el) => { $('#ownbox').hidden = !el.checked; };
 const readBody = f => { const o = { goal: f.goal, sex: f.sex, age: Math.round(Core.num(f.age)), cm: Math.round(Core.num(f.cm)), kg: Core.r1(Core.num(f.kg)), act: +f.act, days: +f.days, eq: f.eq }; if (!(o.age >= 14 && o.age < 100)) return 'Bitte gib ein Alter zwischen 14 und 99 an.'; if (!(o.cm >= 120 && o.cm <= 230)) return 'Bitte prüfe die Größe in Zentimetern.'; if (!(o.kg >= 35 && o.kg <= 300)) return 'Bitte prüfe das Gewicht in Kilogramm.'; return o; };
 A.saveprofile = f => {
   const o = readBody(f); if (typeof o === 'string') return toast(o);
-  const t = Core.targets(o); let own = null;
+  const t = Core.targets({ ...prof(), ...o }); let own = null;
   if (f.ownOn) { own = { kcal: Math.round(Core.num(f.okcal)), p: Math.round(Core.num(f.op)), c: Math.round(Core.num(f.oc)), f: Math.round(Core.num(f.of)) }; if (Object.values(own).some(v => !(v >= 0))) return toast('Bitte fülle alle vier Ziele aus.'); if (own.kcal < t.bmr) return toast(`Unter ${nf(t.bmr, 0)} kcal fehlt deinem Körper die Grundversorgung. Wähle bitte mehr.`); }
-  saveProfile({ ...o, own, stepGoal: Math.max(1000, Math.round(Core.num(f.stepGoal.replace(/\./g, '')) || 8000)), sleepGoal: Math.min(720, Math.max(300, Math.round((Core.num(f.sleepGoal) || 8) * 60))), bar: +f.bar }); closeSheet(); render(1); toast('Profil gespeichert');
+  saveProfile({ ...o, own, quiet: !!f.quiet, stepGoal: Math.max(1000, Math.round(Core.num(f.stepGoal.replace(/\./g, '')) || 8000)), sleepGoal: Math.min(720, Math.max(300, Math.round((Core.num(f.sleepGoal) || 8) * 60))), bar: +f.bar }); closeSheet(); render(1); toast('Profil gespeichert');
 };
 A.export = async () => { const data = JSON.stringify({ app: 'tonnova', v: 1, data: D }, null, 1); if (window.TonnovaNative?.real) return window.TonnovaNative.share(`tonnova-${today()}.json`, data); if (downloads) { try { await downloads.save({ filename: `tonnova-${today()}.json`, data }); return; } catch (e) { if (/declin|cancel|abort/i.test(e?.code || '')) return; } } try { await navigator.clipboard.writeText(data); toast('Daten als Text kopiert. Füge sie in eine Notiz ein.'); } catch { toast('Sichern ist in dieser Ansicht nicht möglich.'); } };
 I.import = async (_, el) => { try { const j = JSON.parse(await el.files[0].text()); if (!['tonnova', 'eisenzeit'].includes(j.app)) throw 0; let n = 0; for (const k of ['main', 'workouts', 'days', 'foods', 'recipes']) for (const [id, v] of Object.entries(j.data[k] || {})) if (v && typeof v === 'object' && /^[\w.-]{1,80}$/.test(id)) { Store.put(k, id, v, 50 * n); n++; } closeSheet(); render(); toast(`${n} Einträge geladen`); } catch { toast('Das ist keine Sicherung aus dieser App.'); } };
