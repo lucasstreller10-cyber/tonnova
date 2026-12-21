@@ -256,3 +256,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .fring .infl{position:absolute;left:20%;top:15%;width:60%;height:46%;transform:none}.fring:has(.infl) div{place-content:end center;padding-bottom:15%}.fring:has(.infl) div .s{display:none}.fring:has(.infl) b{font-size:40px}
 a.b{text-decoration:none}
 .fig .mat{fill:var(--soft);stroke:none}
+
+.tl{display:grid;border-top:1px solid var(--line);padding-top:14px;gap:12px}.tl>div{display:grid;grid-template-columns:56px 1fr;gap:10px}.tl>div>span{display:grid}.tl>div>.n{color:var(--mut)}.tl .ov{opacity:.5}.tl .tr0{background:var(--accbg);margin-inline:-10px;padding:10px;border-radius:16px}.tl .tr0>.n{color:var(--acc)}
+input[type=time]{text-align:center}
+.dtip{gap:8px}[data-a=tipfav][aria-pressed=true] .i{fill:var(--acc);color:var(--acc)}

@@ -57,7 +57,7 @@ const Train = (() => {
     if (o.mob === 'tag' || o.mob === 'beides') extra.push({ id: 'm0', kind: 'mob', name: 'Mobility', routine: 'ganz', min: 15, ex: [] });
     // Cardio und Mobility gleichmäßig zwischen die Krafttage legen
     const all = []; let x = 0; days.forEach((d, i) => { all.push(d); while (x < extra.length && (x + 1) * days.length <= (i + 1) * extra.length) all.push(extra[x++]); }); all.push(...extra.slice(x));
-    return { id: 'p' + Date.now().toString(36), name: `${sp[0]} ${o.days}×`, split: key, week: Math.min(7, o.days + extra.length), auto: 1, days: all };
+    return { id: 'p' + Date.now().toString(36), name: `${sp[0]} ${o.days}×`, split: key, lvl: o.lvl, week: Math.min(7, o.days + extra.length), auto: 1, days: all };
   }
   // Sätze pro Muskel und Woche, die ein Plan bringt. Nebenmuskeln zählen halb.
   function weekSets(p, perWeek, byId) { const out = {}, st = p.days.filter(d => !d.kind); for (const d of st) for (const e of d.ex) { const x = byId(e.id); if (!x) continue; const n = e.sets * perWeek / st.length; out[x.m] = (out[x.m] || 0) + n; for (const s of x.sec || []) out[s] = (out[s] || 0) + n / 2; } return out; }

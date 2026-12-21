@@ -8,10 +8,11 @@ A.macros = () => { const p = prof(), t = Core.goal(p); MX = { kcal: t.kcal, s: p
 function drawMac() {
   const { calc } = MX;
   openSheet('Kalorien und Makros', `<label>Kalorien am Tag<input id="mx-k" data-i="mxk" inputmode="numeric" value="${MX.kcal}"></label><p class="s" style="margin-top:-10px">Errechnet: ${nf(calc.kcal, 0)} kcal. <button class="t" style="min-height:0" data-a="mxcalc">Übernehmen</button></p>
+  <button class="row panel" style="display:flex" data-a="aim"><span class="g"><b>Zielgewicht und Tempo</b><span class="s">${prof().aim ? `${nf(prof().aim.kg)} kg, zurzeit ${nf(prof().kg)} kg` : 'Noch keines gesetzt'}</span></span>${ic('right')}</button>
   <div class="chips wrapc">${Object.entries(MACP).map(([k, m]) => `<button class="chip" data-a="mxpre" data-v="${k}">${m.n}</button>`).join('')}</div>
   <div class="mxbar" aria-hidden="true"><i id="mb-p"></i><i id="mb-c"></i><i id="mb-f"></i></div>
   ${MACL.map(([k, l, lo, hi]) => `<div class="mx"><div class="hd"><b>${l}</b><span><b class="n" id="mp-${k}"></b> <input id="mg-${k}" data-i="mxg" data-k="${k}" inputmode="numeric" aria-label="${l} in Gramm"> g</span></div><input type="range" id="mr-${k}" data-i="mxr" data-k="${k}" min="${lo}" max="${hi}" step="1" aria-label="${l} in Prozent"></div>`).join('')}
-  <p class="s">Änderst du einen Wert, gleichen sich die anderen an. Zusammen sind es immer 100 %.</p><div id="mx-h"></div><div class="btns foot"><button class="b" data-a="mxsave">Speichern</button></div>`); paintMac();
+  <p class="s">Änderst du einen Wert, gleichen sich die anderen an. Zusammen sind es immer 100 %.</p><div id="mx-h"></div>${needBox()}<div class="btns foot"><button class="b" data-a="mxsave">Speichern</button></div>`); paintMac();
 }
 function paintMac(skip) {
   const g = Core.grams(MX.kcal, MX.s), key = MX.auto ? 'auto' : macKey({ split: MX.s }), rd = { p: Math.round(MX.s.p), c: Math.round(MX.s.c) }; rd.f = 100 - rd.p - rd.c;

@@ -190,6 +190,10 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     const s = {}; let c = 0; for (const { x, q } of items) ADD(s, x.n, q); const T = L.T;
     c += Math.abs(s.k - T.kcal) / T.kcal * 130; c += Math.max(0, T.p - s.p) / T.p * 110; if (T.split) for (const m of ['p', 'c', 'f']) c += Math.abs(s[m] - T[m]) * (m === 'f' ? 9 : 4) / T.kcal * 240; c += Math.max(0, L.fib - s.fib) * .9 + Math.max(0, s.fib - Math.max(42, T.kcal * .018)) * 1.2; c += Math.max(0, s.salt - L.salt) * L.saltW;
     c += Math.max(0, s.sat * 9 / s.k - L.sat) * 100 * L.satW; c += Math.max(0, 500 - s.veg) / 40; c += Math.max(0, s.egg - 135) / 4; c += Math.max(0, s.c * 4 / s.k - L.carb) * 250;
+    // Auch ohne eigene Verteilung nah an Kohlenhydraten und Fett bleiben. Bei Diabetes gelten die Regeln oben
+    if (!T.split && L.carb > 1) c += (Math.abs(s.c - T.c) * 4 + Math.max(0, s.f - T.f) * 9) / T.kcal * 170;
+    // Rund ums Training: dort liegen die meisten Kohlenhydrate, davor wenig Fett, danach genug Eiweiß
+    if (T.peri) { const at = l => items.filter(i => l.includes(i.slot)), g = (l, m) => at(l).reduce((a, i) => a + i.x.n[m] * i.q, 0), per = T.peri; c += Math.max(0, per.want - g(per.around, 'c') / (s.c || 1)) * 200; if (per.pre != null) c += Math.max(0, g([per.pre], 'f') - (per.pre === 3 ? 10 : 25)) * .5; if (per.post != null) c += Math.max(0, 30 - g([per.post], 'p')) * .6; }
     const meats = items.filter(i => i.x.n.meat).length; if (meats) c += ctx.meat >= L.meatWeek ? 500 : ctx.meat >= 4 ? 7 : 0; if (meats > 1) c += L.hard ? 500 : 3; if (s.egg) c += ctx.egg * 3;
     for (const { x, q, slot } of items) {
       const u = ctx.used[x.id] || [], last = u.at(-1), left = slot === 1 && x.prep && last?.d === ctx.d - 1 && last.slot === 2 && u.length === 1;
@@ -214,9 +218,9 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     const need = snack ? [0, 1, 2, 3] : [0, 1, 2], empty = need.filter(i => !by[i].length); if (empty.length) return { fail: empty, pool: by.map(x => x.length) };
     const ctx = { used: {}, meat: 0, egg: 0, d: 0 }, days = [];
     for (let d = 0; d < 7; d++) {
-      ctx.d = d; if (week) T = Ts[d]; const L = limits(o, T); let best = null, bc = 1e9;
+      ctx.d = d; if (week) T = Ts[d]; const L = limits(o, T), dsp = T.peri ? sp.map((v, i) => v * (T.peri.around.includes(i) ? 1.22 : .84)) : sp; let best = null, bc = 1e9;
       for (let t = 0; t < 1400; t++) {
-        const items = need.map(i => { const x = by[i][Math.floor(rnd() * by[i].length)]; return { x, slot: i, q: Math.max(.5, Math.min(i === 3 ? 1.5 : 2.5, rq(T.kcal * sp[i] / x.n.k))) }; });
+        const items = need.map(i => { const x = by[i][Math.floor(rnd() * by[i].length)]; return { x, slot: i, q: Math.max(.5, Math.min(i === 3 ? 1.5 : 2.5, rq(T.kcal * dsp[i] / x.n.k))) }; });
         tune(items, T);
         const c = cost(items, L, ctx); if (c < bc) { bc = c; best = items; }
       }

@@ -25,6 +25,22 @@ const Tag = (() => {
   // Muskeln, die gestern viel gearbeitet haben und heute wieder die Hauptarbeit machen würden
   function tired(d, sets, by) { if (!d || d.kind) return []; const n = {}; for (const e of d.ex) { const m = by(e.id)?.m; if (m) n[m] = (n[m] || 0) + e.sets; } return Object.keys(n).filter(m => n[m] >= 3 && (sets[m] || 0) >= 6); }
 
+  // Echter Verbrauch aus gegessenen Kalorien und Gewichtstrend (rund 7.700 kcal je Kilogramm)
+  function need(days, now, t, trend, addDays, sum) {
+    const from = addDays(now, -28), ks = Object.keys(days).filter(k => k >= from && k < now).sort(), eat = ks.map(k => sum(days[k].food || []).k).filter(k => k > t.bmr * .6), w = ks.filter(k => days[k].kg).map(k => ({ date: k, kg: days[k].kg })), span = w.length > 1 ? Math.round((Date.parse(w.at(-1).date) - Date.parse(w[0].date)) / 864e5) : 0, miss = { food: Math.max(0, 14 - eat.length), kg: Math.max(0, 6 - w.length), span: Math.max(0, 14 - span) };
+    if (miss.food || miss.kg || miss.span) return { miss }; const tr = trend(w); if (tr == null) return { miss }; const raw = eat.reduce((a, b) => a + b) / eat.length - tr * 1100, form = t.form || t.tdee, trust = Math.min(.9, .5 + (eat.length - 14) * .03), v = Math.round(Math.max(form * .75, Math.min(form * 1.3, form + (raw - form) * trust)) / 10) * 10; return { v, eat: Math.round(eat.reduce((a, b) => a + b) / eat.length), tr, n: eat.length };
+  }
+  // Uhrzeiten für Mahlzeiten rund ums Training. at und dur in Minuten, snack: gibt es einen
+  function timing(at, dur, snack = true) {
+    const base = [480, 750, 1140, 960]; if (at == null) return { t: base, around: [] }; const end = at + dur, t = [...base];
+    if (at < 600) { t[0] = end + 30; if (snack) { t[1] = Math.max(750, t[0] + 180); t[3] = 960; } return { t: [t[0], Math.max(750, t[0] + 180), 1140, 960], around: [0, 1], post: 0 }; }
+    if (at < 870) { t[0] = Math.min(480, at - 150); t[1] = Math.max(750, end + 30); t[3] = Math.max(960, t[1] + 150); t[2] = Math.max(1140, t[3] + 150); return { t, around: [0, 1], pre: 0, post: 1 }; }
+    const late = end + 30 > 1290; if (late) { t[2] = at - 150; t[3] = end + 20; t[1] = Math.min(750, t[2] - 240); return { t, around: [2, 3], pre: 2, post: 3 }; }
+    t[1] = Math.min(750, at - 180); t[3] = snack ? Math.max(t[1] + 90, at - 60) : 960; t[2] = Math.max(1110, end + 30); return { t, around: snack ? [2, 3] : [1, 2], pre: snack ? 3 : 1, post: 2 };
+  }
+  // Aufbauwochen und danach eine leichte Woche. n: abgeschlossene Trainingswochen mit diesem Plan
+  const phase = (n, lvl) => { const len = lvl === 1 ? 8 : 4, i = n % len; return { i: i + 1, len, light: i === len - 1 }; };
+
   const PANTRY = new Set(['olivenoel', 'rapsoel', 'leinoel', 'senf', 'sojasauce', 'tamari', 'honig', 'ahornsirup']);
   // Rezepte nach dem sortieren, was noch fehlt. Ein vorhandener Ersatz zählt als da.
   function fridge(recipes, have, swap) {
@@ -34,5 +50,5 @@ const Tag = (() => {
   const plates = (qa, qb, total) => { const a = Math.round(qa / (qa + qb) * 100); return { a, b: 100 - a, ga: Math.round(total * qa / (qa + qb) / 5) * 5, gb: Math.round(total * qb / (qa + qb) / 5) * 5 }; };
   // Prüfziffer von EAN-8, UPC-A und EAN-13
   const ean = s => { s = String(s).replace(/\D/g, ''); if (s.length === 12) s = '0' + s; if (![8, 13].includes(s.length)) return null; const c = [...s].reverse().reduce((a, x, i) => a + x * (i % 2 ? 3 : 1), 0); return c % 10 ? null : s; };
-  return { week, load, targets, adapt, tired, fridge, plates, ean, EQS };
+  return { week, load, targets, adapt, tired, need, timing, phase, fridge, plates, ean, EQS };
 })();

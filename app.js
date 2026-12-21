@@ -59,7 +59,7 @@ const weekDots = () => { const s = Core.weekStart(today()), did = new Set(workou
 const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'; };
 V.heute = () => {
   const p = prof(), pl = plan(), nx0 = Core.nextDay(pl, workouts()), next = nx0 && todayVer(nx0), act = D.main.active, n = weekCount(), did = workouts().filter(w => w.date === today()), d = day(today()), t = dayT(), s = Core.sum(d.food || []);
-  const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id) && !(pl && x.id === 'sleep') && !(p.quiet && ['fast', 'slow', 'bulk', 'protein'].includes(x.id))).slice(0, 2);
+  const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id) && !(pl && x.id === 'sleep') && !(p.quiet && ['fast', 'slow', 'bulk', 'protein'].includes(x.id))).slice(0, 2); const nt = needTip(); if (nt && !(d.hide || []).includes('need')) tips.unshift(nt);
   const title = act ? esc(act.name) : did.length ? `${esc(did[0].name)} geschafft` : next ? esc(next.name) : 'Freies Training';
   const sub = act ? 'Dein Training läuft' : did.length ? (next ? `Als Nächstes: ${esc(next.name)}` : 'Jetzt ist Erholung dran.') : next ? dayLine(next) : 'Leg einen Plan an oder trainiere einfach los.';
   const disc = dayDisc([{ p: n / weekGoal(), label: 'Training', value: `${n} von ${weekGoal()}`, note: 'diese Woche', a: 'tab', v: 'training' }, p.quiet ? { p: (d.sleep || 0) / (p.sleepGoal || 480), label: 'Schlaf', value: d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen', em: !d.sleep, a: 'health' } : { p: s.k / t.kcal, label: 'Essen', value: nf(s.k, 0), note: `von ${nf(t.kcal, 0)} kcal`, a: 'tab', v: 'essen' },
@@ -69,6 +69,7 @@ V.heute = () => {
   <div class="week" role="img" aria-label="${n} von ${weekGoal()} Trainings diese Woche">${weekDots()}</div>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div>
   ${coachCard()}${teamCard()}
   ${tips.length ? `<section><h2>Empfehlungen für heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
+  ${tipCard()}
   ${p.quiet ? '' : todayPlan()}
   <section><div class="hd"><h2>Dein Tag</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="bento">
     ${p.quiet ? '' : `<div class="tile wide" style="min-height:0;gap:14px"><div class="hd"><span class="k">${ic('food')}Nährwerte</span><button class="rnd" data-a="addfood" data-date="${today()}" aria-label="Essen eintragen">${ic('plus')}</button></div>${macroBars(s, t)}</div>`}
