@@ -23,7 +23,7 @@ const Store = (() => {
   function put(kind, id, val, delay = 250) {
     if (val === null) delete data[kind][id]; else data[kind][id] = val;
     if (mode === 'db') { const key = kind + '/' + id; wait.set(key, { kind, id, val }); clearTimeout(timers.get(key)); timers.set(key, setTimeout(() => flush(key), delay)); }
-    else if (mode === 'lokal') { phone()?.account?.sync.mark(kind, id); if (!persist()) toast('Dieses Gerät erlaubt kein Speichern. Sichere deine Daten über das Profil.'); }
+    else if (mode === 'lokal') { (phone() || window.TonnovaWeb)?.account?.sync.mark(kind, id); if (!persist()) toast('Dieses Gerät erlaubt kein Speichern. Sichere deine Daten über das Profil.'); }
   }
   const flushAll = () => { for (const k of wait.keys()) flush(k); };
   addEventListener('pagehide', flushAll); document.addEventListener('visibilitychange', () => document.hidden && flushAll());

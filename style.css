@@ -210,3 +210,5 @@ table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:ta
 .empty{display:grid;gap:14px;justify-items:start;padding:14px 0}
 .err{color:var(--err);font-weight:600}.err:empty{display:none}
 .apple{background:light-dark(#000,#fff);color:light-dark(#fff,#000)}.or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:14px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+
+#accx:empty{display:none}
