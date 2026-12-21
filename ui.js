@@ -11,27 +11,29 @@ const pct = (a, b) => b ? Math.max(0, Math.min(100, a / b * 100)) : 0;
 const track = (a, b, col) => `<span class="tr"><i style="width:${pct(a, b)}%${col ? `;background:var(--${col})` : ''}"></i></span>`;
 
 const P = {
-  home: '<path d="M3 11 12 4l9 7M5.5 9.5V20h13V9.5"/>', gym: '<path d="M2 12h20M6 6v12M9 8v8M18 6v12M15 8v8"/>', food: '<path d="M7 3v7a2.5 2.5 0 0 1-5 0V3M4.5 12.5V21M18 21v-7h-3c0-6 1-10 3-11v11" transform="translate(2)"/>',
-  book: '<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', gear: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.500 8 7"/>',
-  x: '<path d="M6 6l12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', check: '<path d="m5 12.500 4.500 4.500L19 7.500" stroke-width="3"/>', left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m5 9 7 7 7-7"/>', up: '<path d="m5 15 7-7 7 7"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/>', drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>'
+  home: '<circle cx="12" cy="12" r="9"/><path d="M3.900 9.200h16.200M12 9.200V21"/>', gym: '<path d="M2 12h2.500M19.500 12H22M8 12h8M4.500 9v6M8 6.500v11M16 6.500v11M19.500 9v6"/>', food: '<path d="M3 11.500h18c0 5-3.800 8.500-9 8.500s-9-3.500-9-8.500zM9.500 3.500c-1.200 1.500 1.200 2.800 0 4.300M14.500 3.500c-1.200 1.500 1.200 2.800 0 4.300"/>',
+  chart: '<path d="M3 17l5.500-5.500 4 4L21 7M15.500 7H21v5.500"/>', gear: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/>', play: '<path d="M8 5.500v13l11-6.500z"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>', left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m5 9 7 7 7-7"/>', up: '<path d="m5 15 7-7 7 7"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/>', drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', swap: '<path d="M7.500 4 3.500 8l4 4M3.500 8H17M16.500 12l4 4-4 4M20.500 16H7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.800v.1"/>',
+  moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500z"/>', step: '<path d="M7.500 13.500C5.500 12 5 8.500 5.500 6S7.300 3 8.500 3.200s2.200 2 2 4.600-1 5.200-3 5.700zM6.800 16.200l3-.500c.3 1.800-.2 3.300-1.300 3.300s-1.700-1.200-1.700-2.800zM16.500 16.500c2-1.500 2.500-5 2-7.500S16.700 6 15.500 6.200s-2.200 2-2 4.600 1 5.200 3 5.700zM17.200 19.200l-3-.500c-.3 1.800.2 3.300 1.300 3.300s1.700-1.200 1.700-2.800z"/>', scale: '<rect x="3.500" y="4" width="17" height="16" rx="4.500"/><path d="M8 10.500a5 5 0 0 1 8 0M12 12.500l1.600-3"/>',
+  cam: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
-const LOGO = `<svg viewBox="118 220 788 620" aria-hidden="true"><path d="M150 372H172V334a34 34 0 0 1 76 0V372H272V260a40 40 0 0 1 92 0V372H660V260a40 40 0 0 1 92 0V372H776V334a34 34 0 0 1 76 0V372H874a32 32 0 0 1 0 64H852V474a34 34 0 0 1-76 0V436H752V548a40 40 0 0 1-92 0V436H576V776a64 64 0 0 1-128 0V436H364V548a40 40 0 0 1-92 0V436H248V474a34 34 0 0 1-76 0V436H150a32 32 0 0 1 0-64Z"/></svg>`;
+// Das Zeichen: eine Scheibe, durch ein T in drei Felder geteilt (Training, Essen, Bewegung)
+function discPaths(g, q) {
+  const h = y => Math.sqrt(25600 - (y - 160) ** 2), f = n => +n.toFixed(1), t = 122 - g / 2, b = 122 + g / 2, x = 160 - g / 2, a = 160 - h(t), c = 160 - h(b), cx = x - q;
+  return [`M${f(160 - h(t - q))} ${f(t - q)}A160 160 0 0 1 ${f(160 + h(t - q))} ${f(t - q)}Q${f(320 - a)} ${t} ${f(320 - a - q)} ${t}H${f(a + q)}Q${f(a)} ${t} ${f(160 - h(t - q))} ${f(t - q)}Z`,
+    `M${f(c + q)} ${b}H${f(cx)}Q${x} ${b} ${x} ${f(b + q)}V${f(160 + h(x) - q)}Q${x} ${f(160 + h(x))} ${f(cx)} ${f(160 + h(cx))}A160 160 0 0 1 ${f(160 - h(b + q))} ${f(b + q)}Q${f(c)} ${b} ${f(c + q)} ${b}Z`];
+}
+const MIRROR = 'matrix(-1 0 0 1 320 0)', LOGO = (() => { const [t, l] = discPaths(30, 16); return `<svg viewBox="0 0 320 320" aria-hidden="true"><path d="${t}"/><path d="${l}"/><path d="${l}" transform="${MIRROR}"/></svg>`; })();
 const brand = `<div class="brand">${LOGO}Tonnova</div>`;
-
-// Langhantel: jede erledigte Einheit der Woche legt eine Scheibe auf
-const PLATECOL = [['#1d56b8', '#4d86e6', '#133c84'], ['#f2b100', '#ffd35c', '#b88300'], ['#0f8a57', '#3cb483', '#0a5f3b'], ['#f3f0ef', '#fff', '#bdb5b4'], ['#2a2324', '#575052', '#120d0e'], ['#1d56b8', '#4d86e6', '#133c84']];
-function heroBar(done, goal) {
-  const n = Math.max(goal, Math.min(done, 6)), w = 18, one = (x, i, dir) => {
-    const X = dir > 0 ? x : x - w, [c, hi, lo] = PLATECOL[i % 6];
-    return i < done ? `<g class="pl" style="--i:${i};--d:${dir}"><rect x="${X}" y="8" width="${w - 2}" height="104" rx="7" fill="${lo}"/><rect x="${X}" y="8" width="${w - 6}" height="104" rx="7" fill="${c}"/><rect x="${X + 2}" y="12" width="2.500" height="96" rx="1.200" fill="${hi}"/></g>`
-      : `<rect x="${X + 1}" y="9" width="${w - 4}" height="102" rx="7" fill="#ffffff1c" stroke="#fff" stroke-opacity=".6" stroke-width="1.500" stroke-dasharray="4 5"/>`;
-  };
-  let s = '<rect x="106" y="44" width="9" height="32" rx="2" fill="#d9d5d6"/><rect x="106" y="62" width="9" height="14" rx="2" fill="#8c8486"/><rect x="245" y="44" width="9" height="32" rx="2" fill="#d9d5d6"/><rect x="245" y="62" width="9" height="14" rx="2" fill="#8c8486"/>';
-  for (let i = 0; i < n; i++) s += one(104 - i * w, i, -1) + one(256 + i * w, i, 1);
-  return `<div class="bar ${S.barSeen === done ? '' : 'go'}" role="img" aria-label="${done} von ${goal} Trainings diese Woche"><svg viewBox="0 0 360 120">${s}</svg></div>`;
+// Tagesscheibe: parts = [Training, Essen, Schritte], jeweils { p: 0..1, label, value, em, note, a: Aktion }
+function dayDisc(parts, still) {
+  const [t, l] = discPaths(12, 20), top = [0, 128, 128], end = [116, 320, 320];
+  return `<div class="disc ${still ? '' : 'go'}"><svg viewBox="0 0 320 320" aria-hidden="true"><defs><clipPath id="dc0"><path d="${t}"/></clipPath><clipPath id="dc1"><path d="${l}"/></clipPath><clipPath id="dc2"><path d="${l}" transform="${MIRROR}"/></clipPath></defs>
+  ${parts.map((x, i) => { const p = Math.max(0, Math.min(1, x.p || 0)), h = (end[i] - top[i]) * p; return `<g clip-path="url(#dc${i})"><rect class="bg" width="320" height="320"/>${p ? `<rect class="lv" style="--i:${i}" x="0" width="320" y="${(end[i] - h).toFixed(1)}" height="${(h + 1).toFixed(1)}"/>` : ''}</g>`; }).join('')}</svg>
+  ${parts.map((x, i) => x.a ? `<button class="d${i}" data-a="${x.a}" ${x.v ? `data-v="${x.v}"` : ''} aria-label="${x.label}: ${x.value} ${x.note || ''}">${x.i ? ic(x.i) : ''}<small>${x.label}</small><b class="${x.em ? 'em' : ''}">${x.value}</b>${x.note ? `<small>${x.note}</small>` : ''}</button>` : '').join('')}</div>`;
 }
 
 const PL = { 25: ['#c4202e', '#8a1621', 15, 84], 20: ['#1d56b8', '#133c84', 14, 84], 15: ['#f2b100', '#b88300', 13, 84], 10: ['#0f8a57', '#0a5f3b', 12, 84], 5: ['#f3f0ef', '#a79e9d', 10, 54], 2.5: ['#c4202e', '#8a1621', 8, 42], 1.25: ['#a9a4a6', '#77706f', 7, 34] };
@@ -46,15 +48,20 @@ function plateView(total, bar) {
 // Kalorienring mit weichem Übergang vom letzten Stand
 let ringLast = 0;
 function kcalRing(eaten, goal) {
-  const C = 2 * Math.PI * 62, off = v => C * (1 - Math.min(1, v / goal || 0)), left = Math.round(goal - eaten), from = off(ringLast); ringLast = eaten;
-  return `<div class="ring" role="img" aria-label="${nf(eaten, 0)} von ${nf(goal, 0)} Kalorien gegessen"><svg viewBox="0 0 148 148"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff7424"/><stop offset=".6" stop-color="#e2302c"/><stop offset="1" stop-color="#b4103f"/></linearGradient></defs><circle cx="74" cy="74" r="62" fill="none" stroke="var(--line)" stroke-width="15"/>${eaten > 0 ? `<circle class="p" cx="74" cy="74" r="62" fill="none" stroke="url(#rg)" stroke-width="15" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off(eaten)}" style="--from:${from}"/>` : ''}</svg><div><b>${nf(Math.abs(left), 0)}</b><span class="s">${left >= 0 ? 'kcal übrig' : 'kcal drüber'}</span></div></div>`;
+  const C = 2 * Math.PI * 64, off = v => C * (1 - Math.min(1, v / goal || 0)), left = Math.round(goal - eaten), from = off(ringLast); ringLast = eaten;
+  return `<div class="ring" role="img" aria-label="${nf(eaten, 0)} von ${nf(goal, 0)} Kalorien gegessen"><svg viewBox="0 0 146 146"><circle cx="73" cy="73" r="64" fill="none" stroke="var(--soft)" stroke-width="14"/>${eaten > 0 ? `<circle class="p" cx="73" cy="73" r="64" fill="none" stroke="var(--acc)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off(eaten)}" style="--from:${from}"/>` : ''}</svg><div><b>${nf(Math.abs(left), 0)}</b><span class="s">${left >= 0 ? 'kcal übrig' : 'kcal drüber'}</span></div></div>`;
 }
 
-// Rezeptbild: eine Scheibe, deren Ringe die Energie aus Eiweiß, Kohlenhydraten und Fett zeigen
-function recipePlate(n, size = 76) {
-  const v = [n.p * 4, n.c * 4, n.f * 9], t = v[0] + v[1] + v[2] || 1, R = 27, C = 2 * Math.PI * R; let o = 0;
-  const a = v.map((x, i) => { const l = x / t * C, s = `<circle cx="38" cy="38" r="${R}" fill="none" stroke="var(--${['pro', 'car', 'fat'][i]})" stroke-width="11" stroke-dasharray="${Math.max(0, l - 2)} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 38 38)"/>`; o += l; return s; }).join('');
-  return `<svg width="${size}" height="${size}" viewBox="0 0 76 76" style="flex:none" role="img" aria-label="${n.p} g Eiweiß, ${n.c} g Kohlenhydrate, ${n.f} g Fett"><circle cx="38" cy="38" r="37" fill="#2a2324"/>${a}<circle cx="38" cy="38" r="19" fill="#d9d5d6"/><circle cx="38" cy="38" r="19" fill="none" stroke="#8c8486" stroke-width="1.500"/><circle cx="38" cy="38" r="6" fill="#2a2324"/></svg>`;
+// Rezeptbild: eigenes Foto, fertiges Bild oder ein Teller mit den Hauptzutaten
+const RECPIC = new Set(RECIPES.map(r => r.id));
+const recPhoto = r => D.main['foto-' + r.id]?.d;
+function dishPic(r, big) {
+  const ph = recPhoto(r), cls = `dish ${big ? 'gross' : ''} ${ph ? 'ph' : ''}`;
+  if (ph) return `<div class="${cls}"><img src="${ph}" alt=""></div>`;
+  if (RECPIC.has(r.id)) return `<div class="${cls}"><img src="img/r-${r.id}.webp" width="400" height="400" alt="" loading="lazy" decoding="async"></div>`;
+  const k = []; for (const i of [...r.ing].sort((a, b) => (b.g || b[1] || 0) - (a.g || a[1] || 0))) { const n = Array.isArray(i) ? foodBy(i[0])?.n : i.n, p = n && FOODIMG(n); if (p && !['salz', 'oel', 'wasser', 'teller'].includes(p) && !k.includes(p)) k.push(p); if (k.length > 3) break; }
+  const at = [[[50, 50]], [[35, 42], [65, 58]], [[34, 38], [67, 42], [50, 69]], [[34, 34], [67, 36], [35, 67], [67, 66]]][Math.max(0, k.length - 1)];
+  return `<div class="${cls}"><div class="own" ${big ? 'style="width:auto;height:88%"' : ''}>${k.map((p, i) => `<img src="img/${p}.webp" style="left:${at[i][0]}%;top:${at[i][1]}%" alt="">`).join('')}</div></div>`;
 }
 
 // Muskelkarte, vorn und hinten
@@ -89,7 +96,7 @@ const lineChart = (pts, { unit = 'kg', avg = null, d = 1 } = {}) => (el, W, H) =
   const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(pts[i]).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   const main = avg || pts.map(p => p.y), e = pts.at(-1);
   el.innerHTML = `<svg height="${H}" viewBox="0 0 ${W} ${H}">${t.map(v => `<path d="M${L} ${Y(v)}H${W}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`).join('')}
-  ${avg ? pts.map(p => `<circle cx="${X(p)}" cy="${Y(p.y)}" r="3" fill="var(--mut)" opacity=".55"/>`).join('') : ''}<path d="${path(main)}" fill="none" stroke="var(--m3)" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/>
+  ${avg ? pts.map(p => `<circle cx="${X(p)}" cy="${Y(p.y)}" r="3" fill="var(--mut)" opacity=".55"/>`).join('') : ''}<path d="${path(main)}L${X(e).toFixed(1)} ${H - B}L${X(pts[0]).toFixed(1)} ${H - B}Z" fill="var(--accbg)" opacity=".7"/><path d="${path(main)}" fill="none" stroke="var(--m3)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
   <circle cx="${X(e)}" cy="${Y(main.at(-1))}" r="5" fill="var(--m3)" stroke="var(--bg)" stroke-width="2"/><g class="cur"></g><text x="${L}" y="${H - 5}">${dShort(pts[0].date)}</text>${pts.length > 1 ? `<text x="${W}" y="${H - 5}" text-anchor="end">${dShort(e.date)}</text>` : ''}</svg>`;
   const mv = ev => { const x = ev.clientX - el.getBoundingClientRect().left; let i = 0; pts.forEach((p, j) => { if (Math.abs(X(p) - x) < Math.abs(X(pts[i]) - x)) i = j; }); const p = pts[i];
     $('.cur', el).innerHTML = `<path d="M${X(p)} ${T - 6}V${H - B}" stroke="var(--mut)"/><circle cx="${X(p)}" cy="${Y(main[i])}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`;
@@ -105,6 +112,7 @@ const barChart = (items, { unit = '', target = 0, col = 'm3', d = 0, fmt = v => 
   const mv = ev => { const i = Math.floor((ev.clientX - el.getBoundingClientRect().left - L) / bw), it = items[i]; it ? tip(el, L + (i + .5) * bw, `${fmt(it.y)} ${unit}, ${esc(it.t || it.l)}`) : tip(el); };
   el.onpointermove = el.onpointerdown = mv; el.onpointerleave = () => tip(el);
 };
+const spark = v => { if (v.length < 2) return ''; const lo = Math.min(...v), r = Math.max(...v) - lo || 1; return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="${v.map((y, i) => `${i ? 'L' : 'M'}${(i / (v.length - 1) * 100).toFixed(1)} ${(27 - (y - lo) / r * 24).toFixed(1)}`).join('')}" fill="none" stroke="var(--acc)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`; };
 const asTable = (head, rows) => `<details><summary>Als Tabelle</summary><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></details>`;
 
 // Meldungen und Blätter
@@ -118,7 +126,7 @@ function toast(msg, act, label = 'Rückgängig') {
 let sheetBack = null;
 function openSheet(title, body, { back = null } = {}) {
   sheetBack = back; document.body.append(TOAST);
-  sheet.innerHTML = `<div class="sh">${back ? `<button class="icb" data-a="sheetback" aria-label="Zurück" style="margin-left:-12px">${ic('left')}</button>` : ''}<h2>${esc(title)}</h2><button class="icb" data-a="sheetclose" aria-label="Schließen">${ic('x')}</button></div><div class="sb">${body}</div>`;
+  sheet.innerHTML = `<div class="sh">${back ? `<button class="icb" data-a="sheetback" aria-label="Zurück" style="margin-left:-12px">${ic('left')}</button>` : ''}<h2 tabindex="-1" autofocus>${esc(title)}</h2><button class="icb" data-a="sheetclose" aria-label="Schließen">${ic('x')}</button></div><div class="sb">${body}</div>`;
   if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; drawCharts();
 }
 const closeSheet = () => { if (sheet.open) sheet.close(); };

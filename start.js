@@ -14,12 +14,13 @@ I.live = (_, el) => {
   if (typeof b === 'string') { o.innerHTML = ''; return; } const t = Core.targets(b), tp = TEMPLATES.find(x => x.id === Core.recommendTemplate(b));
   o.innerHTML = `<div class="panel"><h2>Deine Empfehlung</h2><p><span class="big">${nf(t.kcal, 0)}</span> kcal am Tag</p><p class="s">${macLine(t)}</p>${t.noCut ? '<p>Bei deinem Alter oder Gewicht plant die App kein Kaloriendefizit. Du isst nach Bedarf und wirst durch das Training fitter.</p>' : ''}<p><b>${tp.name}</b><br><span class="s">${tp.why}</span></p></div>`;
 };
+const startDisc = () => dayDisc([{ p: .75, label: 'Training', value: '3 von 4', a: 'nichts', i: 'gym' }, { p: .55, label: 'Essen', value: '1.420', note: 'kcal', a: 'nichts' }, { p: .8, label: 'Schritte', value: '6.380', a: 'nichts' }]).replace(/<button /g, '<button tabindex="-1" aria-hidden="true" ');
 V.start = () => {
   const web = window.TonnovaWeb?.landing(); if (web) return web;
   let d = {}; try { d = JSON.parse(localStorage.getItem('eisenzeit:entwurf')) || {}; } catch {}
   const p = { goal: d.goal || 'muskel', days: d.days || 3, eq: d.eq || 'gym', age: d.age, cm: d.cm, kg: Core.num(d.kg), sex: d.sex || 'm', act: d.act || 1.4 };
   setTimeout(() => { const f = $('#startform'); if (f) I.live(0, $('#b-age')); });
-  return `<header class="field"><div class="wrap">${brand}<h1>Training, Essen und Fortschritt an einem Ort</h1>${heroBar(3, 4)}<p>Beantworte sechs kurze Fragen. Daraus entstehen dein Trainingsplan und deine Kalorienziele.</p><button class="t" data-a="demoon">Erst mit Beispieldaten umsehen</button>${window.TonnovaNative?.account ? '<br><button class="t" data-a="account">Ich habe schon ein Konto</button>' : ''}</div></header>
+  return `<header class="field hero"><div class="wrap" style="max-width:640px">${brand}${startDisc()}<h1>Training, Essen und Fortschritt an einem Ort</h1><p class="s" style="font-size:16px;margin-top:10px">Beantworte sechs kurze Fragen. Daraus entstehen dein Trainingsplan und deine Kalorienziele.</p><div style="display:flex;flex-wrap:wrap;gap:0 22px;margin-top:6px"><button class="t" data-a="demoon">Erst mit Beispieldaten umsehen</button>${acc() ? '<button class="t" data-a="account">Ich habe schon ein Konto</button>' : ''}</div></div></header>
   <main class="wrap" style="max-width:640px">${Store.mode === 'lokal' && !window.TonnovaNative ? '<p class="s">Deine Einträge werden nur auf diesem Gerät gespeichert.</p>' : ''}<form id="startform" data-s="begin" class="sb" style="padding:0;gap:26px">${bodyFields(p)}<div id="live"></div><button class="b w">Loslegen</button></form></main>`;
 };
 A.begin = f => {
@@ -35,13 +36,13 @@ function boot(state) {
   if (state === 'neu') { if (sheet.open || !$('#over').hidden || document.activeElement?.matches('input,textarea,select')) { S.stale = true; return; } return render(1); }
   if (state === 'leer') { closeSheet(); closeOver(); S.tab = 'heute'; return render(); }
   if (!booted) startAccount();
-  booted = true; const h = location.hash.slice(1); if (TABS.some(t => t[0] === h)) S.tab = h; if (hot?.tab && !S.hot) { Object.assign(S, hot, { hot: 1 }); }
+  booted = true; const h = location.hash.slice(1); if (PAGES.includes(h)) S.tab = h; if (hot?.tab && !S.hot) { Object.assign(S, hot, { hot: 1 }); }
   render(); if (D.main.active && prof()) A.resume(); syncWatch(false);
 }
 A.reload = () => location.reload(); A.golocal = () => Store.local();
 let hot = null;
 const go = d => { hot = d?.tab ? d : null; Store.init(boot); };
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (prof() && TABS.some(t => t[0] === h) && h !== S.tab) { S.tab = h; render(); } });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (prof() && PAGES.includes(h) && h !== S.tab) { S.tab = h; render(); } });
 window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, train: S.train, rec: S.rec, prog: S.prog, date: S.date, span: S.span, xsel: S.xsel, rtag: S.rtag }));
 window.claude?.hot?.ready ? window.claude.hot.ready(go) : go(window.claude?.hot?.data);
 if (window.claude?.use) {

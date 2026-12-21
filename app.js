@@ -5,7 +5,7 @@ const A = {}; // Aktionen, aufgerufen über data-a
 const prof = () => D.main.profile, today = () => Core.today();
 const allEx = () => EXERCISES.concat(D.main.exercises?.list || []);
 const exBy = id => allEx().find(e => e.id === id);
-const allFoods = () => Store.all('foods').concat(FOODS), foodBy = id => D.foods[id] || FOODS.find(f => f.id === id);
+const allFoods = () => Store.all('foods').concat(FOODS), foodBy = id => D.foods[id] || FOODS.find(f => f.id === id) || FoodDB.byId(id);
 const allRec = () => Store.all('recipes').concat(RECIPES), recBy = id => allRec().find(r => r.id === id), recSum = r => Core.recipeSum(r, foodBy);
 const workouts = () => Store.all('workouts').sort((a, b) => b.start - a.start), strength = () => workouts().filter(w => w.ex);
 const plans = () => D.main.plans || { list: [], active: null }, plan = () => plans().list.find(p => p.id === plans().active) || plans().list[0] || null;
@@ -16,20 +16,23 @@ const weekCount = () => { const w = Core.weekStart(today()); return workouts().f
 const lastKg = () => { const k = Object.keys(D.days).filter(k => D.days[k].kg).sort().at(-1); return k ? D.days[k].kg : prof()?.kg; };
 let sample = null, downloads = null, booted = false;
 
-const TABS = [['heute', 'Heute', 'home'], ['training', 'Training', 'gym'], ['essen', 'Essen', 'food'], ['rezepte', 'Rezepte', 'book'], ['fortschritt', 'Fortschritt', 'chart']];
+const TABS = [['heute', 'Heute', 'home'], ['training', 'Training', 'gym'], ['essen', 'Essen', 'food'], ['fortschritt', 'Fortschritt', 'chart']], PAGES = [...TABS.map(t => t[0]), 'rezepte'];
 const V = {};
 const seg = (key, list) => `<div class="seg" role="group">${list.map(([k, l]) => `<button data-a="seg" data-k="${key}" data-v="${k}" aria-pressed="${S[key] === k}">${l}</button>`).join('')}</div>`;
 const head = (title, sub = '', extra = '') => `<header class="plain"><div class="wrap"><div class="top"><div><h1>${title}</h1>${sub ? `<p class="s">${sub}</p>` : ''}</div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>${extra}</div></header>`;
 
 function render(keep) {
-  const y = scrollY; window.TonnovaNative?.bar(!prof() || S.tab === 'heute');
+  const y = scrollY; 
   $('#nav').hidden = !prof(); if (!prof()) return $('#app').innerHTML = V.start();
-  $('#nav').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('');
-  const note = Store.mode === 'demo' ? `<div class="note"><div class="wrap"><span>Du siehst Beispieldaten. Nichts davon wird gespeichert.</span><button class="t" data-a="demooff" style="color:inherit;text-decoration:underline">Beenden</button></div></div>` : Store.mode === 'lokal' && !window.TonnovaNative && !window.TonnovaWeb?.installed() ? `<div class="note"><div class="wrap">Deine Einträge werden nur auf diesem Gerät gespeichert.</div></div>` : '';
+  $('#nav').innerHTML = `<div class="tabs">${TABS.map(([k, l, i]) => `<button data-a="tab" data-v="${k}" ${S.tab === k || (k === 'essen' && S.tab === 'rezepte') ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`).join('')}</div><button class="plus" data-a="quickadd" aria-label="Schnell eintragen">${ic('plus')}</button>`;
+  const note = Store.mode === 'demo' ? `<div class="note"><div class="wrap"><span>Beispieldaten, nichts wird gespeichert.</span><button class="t" data-a="demooff" style="color:inherit;text-decoration:underline">Beenden</button></div></div>` : Store.mode === 'lokal' && !window.TonnovaNative && !window.TonnovaWeb?.installed() ? `<div class="note"><div class="wrap">Deine Einträge werden nur auf diesem Gerät gespeichert.</div></div>` : '';
   $('#app').innerHTML = note + V[S.tab]();
-  if (S.tab === 'heute') S.barSeen = weekCount(); drawCharts(); scrollTo(0, keep ? y : 0);
+  if (S.tab === 'heute') S.barSeen = today() + weekCount() + Core.sum(day(today()).food || []).k; drawCharts(); scrollTo(0, keep ? y : 0);
 }
 A.tab = d => { const go = () => { S.tab = d.v; S.date = today(); render(); hash(); }; if (document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches && !document.hidden) document.startViewTransition(go).finished.catch(() => {}); else go(); };
+A.quickadd = () => { const act = D.main.active, nx = Core.nextDay(plan(), workouts()), q = [['dumbbell', act ? 'Training fortsetzen' : 'Training starten', act ? 'data-a="resume"' : nx ? `data-a="startday" data-d="${nx.id}"` : 'data-a="startfree"'], ['salat', 'Essen eintragen', `data-a="addfood" data-date="${today()}"`], ['wasser', 'Glas Wasser', 'data-a="quickwater"'], ['waage', 'Gewicht', 'data-a="weigh"'], ['mond', 'Schlaf und Schritte', 'data-a="health"'], ['laufschuh', 'Ausdauer', 'data-a="cardio"']];
+  openSheet('Was möchtest du eintragen?', `<div class="quick">${q.map(([i, l, a]) => `<button ${a}><img class="fi" src="img/${i}.webp" width="52" height="52" alt="">${l}</button>`).join('')}</div>`); };
+A.quickwater = () => { closeSheet(); A.water({ date: today(), n: 250 }); toast(`${nf((day(today()).water || 0) / 1000, 2)} l Wasser heute`, () => A.water({ date: today(), n: -250 })); };
 A.seg = d => { S[d.k] = d.v; render(); };
 A.sheetclose = closeSheet; A.sheetback = () => sheetBack?.();
 const hash = () => { try { history.replaceState(null, '', '#' + S.tab); } catch {} };
@@ -43,23 +46,28 @@ document.addEventListener('submit', e => { e.preventDefault(); const f = A[e.tar
 /* ---------- Heute ---------- */
 const minutes = d => Math.round(d.ex.reduce((a, e) => a + e.sets * (40 + e.rest), 0) / 300) * 5;
 const weekDots = () => { const s = Core.weekStart(today()), did = new Set(workouts().map(w => w.date)); return [...'MDMDFSS'].map((l, i) => { const d = Core.addDays(s, i); return `<span class="${did.has(d) ? 'a' : ''} ${d === today() ? 'h' : ''}"><i>${did.has(d) ? ic('check') : ''}</i>${l}</span>`; }).join(''); };
+const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'; };
 V.heute = () => {
   const p = prof(), pl = plan(), next = Core.nextDay(pl, workouts()), act = D.main.active, n = weekCount(), did = workouts().filter(w => w.date === today()), d = day(today()), t = goalT(), s = Core.sum(d.food || []);
   const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id)).slice(0, 2);
-  const title = act ? 'Training läuft' : did.length ? `${esc(did[0].name)} geschafft` : next ? esc(next.name) : 'Bereit?';
-  const sub = act ? esc(act.name) : did.length ? (next ? `Als Nächstes: ${esc(next.name)}` : 'Stark. Jetzt ist Erholung dran.') : next ? `${next.ex.length} Übungen, etwa ${minutes(next)} Minuten` : 'Leg einen Plan an oder starte ein freies Training.';
-  return `<header class="field"><div class="wrap"><div class="top"><div><p class="s">${dLong(today())}</p><h1>${title}</h1><p class="s">${sub}</p></div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>
-  ${heroBar(n, p.days)}
-  <div class="herofoot"><div class="week" role="img" aria-label="${n} von ${p.days} Trainings diese Woche">${weekDots()}</div><div class="btns">${act ? `<button class="b on" data-a="resume">Training fortsetzen</button>` : `<button class="b on" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div></div></div></header>
-  <main class="wrap">${tips.length ? `<section><h2>Für dich heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
-  <div class="two"><section><div class="hd"><h2>Essen</h2><button class="t" data-a="tab" data-v="essen">Tagebuch</button></div>${foodSummary(s, t)}<button class="b w" data-a="addfood" data-date="${today()}">${ic('plus')}Essen eintragen</button></section>
-  <section><div class="hd"><h2>Erholung und Körper</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="tiles">
-    <button class="tile" data-a="health"><small>Schlaf</small><b ${d.sleep ? '' : 'class="em"'}>${d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen'}</b>${track(d.sleep || 0, p.sleepGoal || 480, 'pro')}</button>
-    <button class="tile" data-a="health"><small>Schritte</small><b ${d.steps != null ? '' : 'class="em"'}>${d.steps != null ? nf(d.steps, 0) : 'Eintragen'}</b>${track(d.steps || 0, p.stepGoal || 8000, 'fat')}</button>
-    <button class="tile" data-a="weigh"><small>Gewicht</small><b>${nf(lastKg())} kg</b><small>${d.kg ? 'heute' : 'Neu wiegen'}</small></button></div>${water(today())}</section></div></main>`;
+  const title = act ? esc(act.name) : did.length ? `${esc(did[0].name)} geschafft` : next ? esc(next.name) : 'Freies Training';
+  const sub = act ? 'Dein Training läuft' : did.length ? (next ? `Als Nächstes: ${esc(next.name)}` : 'Jetzt ist Erholung dran.') : next ? `${next.ex.length} Übungen, etwa ${minutes(next)} Minuten` : 'Leg einen Plan an oder trainiere einfach los.';
+  const disc = dayDisc([{ p: n / p.days, label: 'Training', value: `${n} von ${p.days}`, note: 'diese Woche', a: 'tab', v: 'training' }, { p: s.k / t.kcal, label: 'Essen', value: nf(s.k, 0), note: `von ${nf(t.kcal, 0)} kcal`, a: 'tab', v: 'essen' },
+    { p: (d.steps || 0) / (p.stepGoal || 8000), label: 'Schritte', value: d.steps != null ? nf(d.steps, 0) : 'Eintragen', em: d.steps == null, note: d.steps != null ? `von ${nf(p.stepGoal || 8000, 0)}` : '', a: 'health' }], S.barSeen === today() + n + s.k);
+  return `<header class="field hero"><div class="wrap"><div class="top"><div><p class="s">${dLong(today())}</p><h1>${hello()}</h1></div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>${disc}</div></header>
+  <main class="wrap" style="padding-top:4px"><div class="next"><div class="hd"><div><p class="s">${act || did.length ? 'Heute' : 'Als Nächstes'}</p><h2>${title}</h2><p class="s">${sub}</p></div><span class="mark"><img class="fi" src="img/dumbbell.webp" width="50" height="50" alt=""></span></div>
+  <div class="week" role="img" aria-label="${n} von ${p.days} Trainings diese Woche">${weekDots()}</div>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div>
+  ${tips.length ? `<section><h2>Für dich heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
+  <section><div class="hd"><h2>Dein Tag</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="bento">
+    <div class="tile wide" style="min-height:0;gap:14px"><div class="hd"><span class="k">${ic('food')}Nährwerte</span><button class="rnd" data-a="addfood" data-date="${today()}" aria-label="Essen eintragen">${ic('plus')}</button></div>${macroBars(s, t)}</div>
+    ${waterTile(today())}
+    <button class="tile" data-a="health"><span class="k">${ic('moon')}Schlaf</span><span><b ${d.sleep ? '' : 'class="em"'}>${d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen'}</b>${track(d.sleep || 0, p.sleepGoal || 480)}</span></button>
+    <button class="tile wide" style="min-height:0;grid-template-columns:auto 1fr;gap:20px;align-items:center" data-a="weigh"><span><span class="k">${ic('scale')}Gewicht</span><b>${nf(lastKg())} <small>kg</small></b></span>${spark(Object.keys(D.days).filter(k => D.days[k].kg).sort().slice(-20).map(k => D.days[k].kg))}</button></div></section></main>`;
 };
+const macroBars = (s, t) => `<div class="mac">${[['p', 'Eiweiß'], ['c', 'Kohlenhydrate'], ['f', 'Fett']].map(([k, l]) => `<div><span class="s">${l}</span><span><b>${Math.round(s[k])}</b> <small>/ ${t[k]} g</small></span>${track(s[k], t[k], 'acc')}</div>`).join('')}</div>`;
+const waterTile = d => { const w = day(d).water || 0; return `<div class="tile"><span class="fill" style="height:${pct(w, 2500)}%"></span><div class="hd"><span class="k">${ic('drop')}Wasser</span></div><div class="hd"><b>${nf(w / 1000, 2)} <small>l</small></b><button class="rnd" data-a="water" data-date="${d}" data-n="250" aria-label="250 ml mehr">${ic('plus')}</button></div></div>`; };
 const tipBox = x => `<div class="tip"><div class="hd"><h3>${esc(x.t)}</h3><button class="icb" style="margin:-10px" data-a="hidetip" data-id="${x.id}" aria-label="Hinweis ausblenden">${ic('x')}</button></div><p>${esc(x.b)}</p>${x.l ? `<button class="t" data-a="tip_${x.a}" data-d="${x.d || ''}" data-m="${x.m || ''}" data-x="${esc(x.x || '')}">${esc(x.l)}</button>` : ''}</div>`;
-const water = d => `<div class="panel water"><span style="color:var(--pro)">${ic('drop')}</span><div class="g"><b>${nf((day(d).water || 0) / 1000, 2)} l</b> <small>von 2,5 l Wasser</small>${track(day(d).water || 0, 2500, 'pro')}</div><button class="rnd" data-a="water" data-date="${d}" data-n="-250" aria-label="250 ml weniger">${ic('minus')}</button><button class="rnd" data-a="water" data-date="${d}" data-n="250" aria-label="250 ml mehr">${ic('plus')}</button></div>`;
+const water = d => `<div class="panel water"><img class="fi" src="img/wasser.webp" width="44" height="44" alt=""><div class="g"><b>${nf((day(d).water || 0) / 1000, 2)} l</b> <small>von 2,5 l Wasser</small>${track(day(d).water || 0, 2500, 'acc')}</div><button class="rnd" data-a="water" data-date="${d}" data-n="-250" aria-label="250 ml weniger">${ic('minus')}</button><button class="rnd" data-a="water" data-date="${d}" data-n="250" aria-label="250 ml mehr">${ic('plus')}</button></div>`;
 A.water = d => { setDay(d.date, { water: Math.max(0, (day(d.date).water || 0) + +d.n) }); render(1); };
 A.hidetip = d => { const old = day(today()).hide || []; setDay(today(), { hide: [...old, d.id] }); render(1); toast('Hinweis für heute ausgeblendet', () => { setDay(today(), { hide: old }); render(1); }); };
 A.tip_startlight = () => { const n = Core.nextDay(plan(), workouts()); if (!n) return A.startfree(); startWorkout({ ...clone(n), ex: n.ex.map(e => ({ ...e, sets: Math.max(1, e.sets - 1) })) }); };
@@ -98,8 +106,10 @@ const exLine = e => { const x = exBy(e.id); return `${esc(x?.name || 'Gelöschte
 function vPlan() {
   const p = plan(), nx = Core.nextDay(p, workouts());
   if (!p) return `<div class="empty"><h2>Noch kein Plan</h2><p>Lass dir einen Plan empfehlen oder trag deinen eigenen ein.</p><button class="b" data-a="newplan">Plan anlegen</button><button class="t" data-a="startfree">Ohne Plan trainieren</button></div>`;
-  return `<section><div class="hd"><h2>${esc(p.name)}</h2><button class="t" data-a="editplan" data-id="${p.id}">Bearbeiten</button></div>
-  <div class="list">${p.days.map(d => `<div class="row"><button class="g" data-a="dayinfo" data-d="${d.id}"><b>${esc(d.name)}${d.id === nx?.id ? ' <span style="color:var(--red)">ist dran</span>' : ''}</b><span class="s">${d.ex.map(exLine).join(', ')}</span></button><button class="b ${d.id === nx?.id ? '' : 'l'}" style="padding:10px 16px" data-a="startday" data-d="${d.id}">Start</button></div>`).join('')}</div></section>
+  const rest = p.days.filter(d => d.id !== nx?.id);
+  return `${nx ? `<div class="feat"><div class="hd"><div><p class="s">Als Nächstes</p><h2>${esc(nx.name)}</h2><p class="s">${nx.ex.length} Übungen, etwa ${minutes(nx)} Minuten</p></div><span class="mark"><img class="fi" src="img/dumbbell.webp" width="50" height="50" alt=""></span></div><div class="list">${nx.ex.slice(0, 4).map(e => `<button class="row" data-a="exinfo" data-id="${e.id}"><span class="g">${exLine(e)}</span><span class="s n">${e.sets} × ${e.lo === e.hi ? e.lo : `${e.lo}–${e.hi}`}</span></button>`).join('')}</div>${nx.ex.length > 4 ? `<button class="t" style="margin:-10px 0" data-a="dayinfo" data-d="${nx.id}">${nx.ex.length - 4} weitere Übungen</button>` : ''}<button class="b go w" data-a="startday" data-d="${nx.id}">Training starten</button></div>` : ''}
+  <section><div class="hd"><h2>${esc(p.name)}</h2><button class="t" data-a="editplan" data-id="${p.id}">Bearbeiten</button></div>
+  ${rest.length ? `<div class="list">${rest.map(d => `<div class="row"><button class="g" data-a="dayinfo" data-d="${d.id}"><b>${esc(d.name)}</b><span class="s clip">${d.ex.map(exLine).join(', ')}</span></button><button class="rnd play" data-a="startday" data-d="${d.id}" aria-label="${esc(d.name)} starten">${ic('play')}</button></div>`).join('')}</div>` : ''}</section>
   <div class="btns"><button class="b l" data-a="startfree">Freies Training</button><button class="b l" data-a="cardio">Ausdauer eintragen</button><button class="b l" data-a="newplan">${ic('plus')}Neuer Plan</button></div>
   ${plans().list.length > 1 ? `<section><h2>Deine anderen Pläne</h2><div class="list">${plans().list.filter(x => x.id !== p.id).map(x => `<div class="row"><div class="g"><b>${esc(x.name)}</b><span class="s">${x.days.length} Trainingstage</span></div><button class="t" data-a="useplan" data-id="${x.id}">Verwenden</button><button class="icb" data-a="delplan" data-id="${x.id}" aria-label="${esc(x.name)} löschen">${ic('trash')}</button></div>`).join('')}</div></section>` : ''}`;
 }
@@ -205,12 +215,14 @@ A.profile = () => {
   <label class="sw">Eigene Kalorien- und Nährwertziele<input type="checkbox" id="pf-own" name="ownOn" data-i="own" ${p.own ? 'checked' : ''}></label>
   <div id="ownbox" ${p.own ? '' : 'hidden'}><div class="f2">${[['kcal', 'Kalorien'], ['p', 'Eiweiß g'], ['c', 'Kohlenhydrate g'], ['f', 'Fett g']].map(([k, l]) => `<label>${l}<input id="pf-o${k}" name="o${k}" inputmode="numeric" value="${t[k]}"></label>`).join('')}</div></div>
   <button class="b w foot" style="position:static">Speichern</button></form>
+  <section><h2>Aussehen</h2><div class="seg" style="margin:0">${[['auto', 'Wie das Handy'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([v, l]) => `<button type="button" data-a="look" data-v="${v}" aria-pressed="${Look.v === v}">${l}</button>`).join('')}</div></section>
   <section><h2>Deine Daten</h2><p class="s">${Store.mode === 'db' ? 'Deine Einträge sind privat und auf jedem Gerät da, auf dem du angemeldet bist.' : Store.mode === 'demo' ? 'Beispieldaten sind aktiv.' : window.TonnovaNative?.account?.user() ? 'Deine Einträge liegen auf diesem Gerät und in deinem Konto.' : 'Deine Einträge liegen nur auf diesem Gerät.' + (window.TonnovaWeb ? ' Sichere sie ab und zu, denn mit der App werden auch sie gelöscht. <a href="datenschutz/" target="_blank" rel="noopener">Datenschutz</a>' : '')}</p>
   <div class="btns"><button class="b l" data-a="export">Daten sichern</button><label class="b l" style="cursor:pointer">Sicherung laden<input type="file" id="imp" accept=".json,application/json" data-i="import" hidden></label></div>
   ${Store.mode === 'demo' ? '<button class="b l" data-a="demooff">Beispieldaten beenden</button>' : '<button class="b l" data-a="demoon">Mit Beispieldaten ansehen</button>'}
   <button class="t" data-a="wipe1">${ic('trash')}Alle Einträge löschen</button><div id="wipe"></div><claude-share></claude-share></section>
-  <p class="s">Kalorien nach Mifflin-St Jeor, Maximalkraft nach Epley. Das sind Schätzungen und kein ärztlicher Rat. Sprich bei Beschwerden, Vorerkrankungen oder in der Schwangerschaft vorher mit deiner Ärztin oder deinem Arzt.</p>`);
+  <p class="s">Kalorien nach Mifflin-St Jeor, Maximalkraft nach Epley. Das sind Schätzungen und kein ärztlicher Rat. Sprich bei Beschwerden, Vorerkrankungen oder in der Schwangerschaft vorher mit deiner Ärztin oder deinem Arzt.</p><p class="s">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, CC BY 4.0, dazu eigene Richtwerte. Markenprodukte: Open Food Facts, ODbL. Bilder: Microsoft Fluent Emoji, MIT. <a href="lizenzen/" target="_blank" rel="noopener">Lizenzen</a></p>`);
 };
+A.look = (d, b) => { Look.set(d.v); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
 I.own = (_, el) => { $('#ownbox').hidden = !el.checked; };
 const readBody = f => { const o = { goal: f.goal, sex: f.sex, age: Math.round(Core.num(f.age)), cm: Math.round(Core.num(f.cm)), kg: Core.r1(Core.num(f.kg)), act: +f.act, days: +f.days, eq: f.eq }; if (!(o.age >= 14 && o.age < 100)) return 'Bitte gib ein Alter zwischen 14 und 99 an.'; if (!(o.cm >= 120 && o.cm <= 230)) return 'Bitte prüfe die Größe in Zentimetern.'; if (!(o.kg >= 35 && o.kg <= 300)) return 'Bitte prüfe das Gewicht in Kilogramm.'; return o; };
 A.saveprofile = f => {

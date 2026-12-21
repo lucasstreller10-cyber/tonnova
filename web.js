@@ -15,7 +15,7 @@
     : `<ol class="ol">${step('Öffne in Chrome das Menü mit den drei Punkten.')}${step('Wähle <b>Zum Startbildschirm hinzufügen</b> und dann <b>Installieren</b>.')}${step('Öffne Tonnova ab jetzt über das neue Symbol.')}</ol>`;
   app.landing = () => {
     if (!app.phone || installed() || stay) return '';
-    return `<header class="field"><div class="wrap">${brand}<h1>Hol dir Tonnova auf dein Handy</h1>${heroBar(3, 4)}<p>Kostenlose Beta. Sie braucht keinen App Store und läuft danach auch ohne Internet.</p></div></header>
+    return `<header class="field hero"><div class="wrap" style="max-width:640px">${brand}${startDisc()}<h1>Hol dir Tonnova auf dein Handy</h1><p class="s" style="font-size:16px;margin-top:10px">Kostenlose Beta. Sie braucht keinen App Store und läuft danach auch ohne Internet.</p></div></header>
     <main class="wrap" style="max-width:640px"><section class="panel" id="how"><h2>So geht’s</h2>${how()}</section>
     <div class="btns"><button class="b l" data-a="demoon">Erst mit Beispieldaten umsehen</button></div><button class="t" data-a="webstay">Lieber hier im Browser nutzen</button></main>`;
   };

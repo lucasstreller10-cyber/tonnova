@@ -1,3 +1,3 @@
-/* Als installierte App liegt die weiße Uhrzeit des iPhones über der Seite: dahinter bleibt immer ein roter Streifen */
-body::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);background:linear-gradient(90deg,#b4103f,#e2302c);z-index:1}
-.field{z-index:2}#over .obar{padding-top:10px;border-top:var(--sat) solid #b4103f}
+/* Ältere Installationen zeichnen die weiße iPhone-Uhrzeit über die Seite: dahinter liegt im hellen Aussehen ein dunkler Streifen */
+body::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);background:light-dark(#14201c,var(--bg));z-index:4}
+#over::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);background:light-dark(#14201c,var(--bg));z-index:11}
