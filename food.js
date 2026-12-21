@@ -36,13 +36,13 @@ const perLine = f => f.pg ? `${nf(f.k * f.pg / 100, 0)} kcal je ${esc(f.pn)} (${
 const resRow = f => `<div class="row"><button class="g" style="display:flex;align-items:center;gap:14px" data-a="${f.rec ? 'pickrec' : f.off ? 'pickoff' : 'pickfood'}" data-id="${esc(f.id)}">${f.rec ? entryPic({ rid: f.id, n: f.n }) : f.img ? `<img class="fi" src="${esc(f.img)}" width="44" height="44" alt="" loading="lazy">` : foodPic(f.n, code(f))}<span class="g" style="display:grid;gap:2px;flex:1"><b>${esc(f.n)}</b><span class="s">${f.rec ? `Rezept, ${nf(recSum(f.rec).k, 0)} kcal je Portion` : (f.brand ? esc(f.brand) + ', ' : '') + perLine(f)}</span></span></button><button class="rnd" data-a="fastadd" data-id="${esc(f.id)}" data-t="${f.rec ? 'r' : f.off ? 'o' : 'f'}" aria-label="${esc(f.n)} direkt eintragen">${ic('plus')}</button></div>`;
 let offHits = [], offState = '', offQ = '';
 const online = () => !!(window.TonnovaWeb || window.TonnovaNative);
-function foodRows() {
+function foodRows(failed) {
   const q = (F.q || '').trim();
   if (!q) { const r = recent(); return (r.length ? `<h3 style="padding:14px 0 4px">Zuletzt gegessen</h3>` + r.map(e => `<div class="row"><button class="g" style="display:flex;align-items:center;gap:14px" data-a="${e.rid ? 'pickrec' : 'pickfood'}" data-id="${esc(e.fid || e.rid)}" data-g="${e.g || ''}">${entryPic(e)}<span class="g" style="display:grid;gap:2px;flex:1"><b>${esc(e.n)}</b><span class="s">${e.g ? nf(e.g, 0) + ' g' : 'Rezept'}, ${nf(e.k, 0)} kcal</span></span></button><button class="rnd" data-a="again" data-id="${esc(e.fid || e.rid)}" aria-label="${esc(e.n)} direkt eintragen">${ic('plus')}</button></div>`).join('') : ''); }
   const res = FoodDB.search(q, Store.all('foods'), 50), fq = Core.norm(q), rec = allRec().filter(r => Core.norm(r.n).includes(fq)).slice(0, 4).map(r => ({ id: r.id, n: r.n, rec: r })), exact = res.hits.length && FoodDB.fold(res.hits[0].n).startsWith(FoodDB.fold(q));
   const l = exact ? [...res.hits.slice(0, 3), ...rec, ...res.hits.slice(3)] : [...rec, ...res.hits], brands = offQ === q ? offHits : [];
   return `${res.as ? `<p class="s" style="padding:12px 0 2px">Nichts zu „${esc(q)}“ gefunden. Treffer für „${esc(res.as.replace(/ae/g, 'ä').replace(/oe/g, 'ö').replace(/ue(?!l)/g, 'ü'))}“:</p>` : ''}${brands.length ? `<h3 style="padding:14px 0 4px">Markenprodukte</h3>${brands.map(resRow).join('')}<p class="s" style="padding:12px 0">Aus <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, von Nutzern gepflegt. Vergleiche die Werte im Zweifel mit der Packung.</p>` : ''}${l.map(resRow).join('')}${l.length ? '' : `<p style="padding:16px 0 4px">In der Liste steht nichts zu „${esc(q)}“.</p>`}
-  <div class="btns" style="padding:14px 0">${online() && offQ !== q ? `<button class="b l" style="flex:1 1 100%" data-a="brands">${ic('globe')}Markenprodukte suchen</button>` : ''}${offQ === q && offState ? `<p class="s" style="flex:1 1 100%">${offState}</p>` : ''}<button class="b l" data-a="newfood">${ic('plus')}Selbst anlegen</button></div>`;
+  <div class="btns" style="padding:14px 0">${online() && offQ !== q ? `<button class="b l" style="flex:1 1 100%" data-a="brands">${ic('globe')}${failed ? 'Noch einmal versuchen' : 'Markenprodukte suchen'}</button>` : ''}${(offQ === q || failed) && offState ? `<p class="s" style="flex:1 1 100%">${offState}</p>` : ''}<button class="b l" data-a="newfood">${ic('plus')}Selbst anlegen</button></div>`;
 }
 function foodSheet() {
   const pop = POP.map(id => foodBy(id)).filter(Boolean).slice(0, 12);
@@ -52,12 +52,16 @@ function foodSheet() {
 /* Markenprodukte aus Open Food Facts, nur auf Knopfdruck. Die Schnittstelle erlaubt zehn Suchen pro Minute. */
 A.brands = async () => {
   const q = (F.q || '').trim(); if (!q) return; offQ = q; offHits = []; offState = 'Sucht bei Open Food Facts …'; $('#flist').innerHTML = foodRows();
-  try {
-    const c = new AbortController(), to = setTimeout(() => c.abort(), 15000), u = 'https://world.openfoodfacts.org/cgi/search.pl?' + new URLSearchParams({ search_terms: q, search_simple: 1, action: 'process', json: 1, page_size: 24, tagtype_0: 'countries', tag_contains_0: 'contains', tag_0: 'germany', sort_by: 'unique_scans_n', fields: 'code,product_name,product_name_de,brands,nutriments,serving_quantity,image_front_small_url' });
-    const r = await fetch(u, { signal: c.signal }); clearTimeout(to); if (!r.ok) throw r.status; const seen = new Set();
-    offHits = ((await r.json()).products || []).map(offFood).filter(f => f && !seen.has(f.n + f.brand) && seen.add(f.n + f.brand)); offState = offHits.length ? '' : 'Dazu gibt es dort kein Produkt mit Nährwerten.';
-  } catch (e) { offHits = []; offState = navigator.onLine === false ? 'Für Markenprodukte brauchst du Internet.' : 'Open Food Facts antwortet gerade nicht. Versuch es gleich noch einmal.'; if (e !== 0) setTimeout(() => { if (offQ === q && !offHits.length) offQ = ''; }, 4000); }
-  if ($('#flist') && (F.q || '').trim() === q) $('#flist').innerHTML = foodRows();
+  const par = new URLSearchParams({ search_terms: q, search_simple: 1, action: 'process', json: 1, page_size: 24, tagtype_0: 'countries', tag_contains_0: 'contains', tag_0: 'germany', sort_by: 'unique_scans_n', fields: 'code,product_name,product_name_de,brands,nutriments,serving_quantity,image_front_small_url' }), show = () => { if ($('#flist') && offQ === q && (F.q || '').trim() === q) $('#flist').innerHTML = foodRows(); };
+  // Der Dienst ist oft überlastet und lehnt jede zweite Anfrage ab, darum bis zu vier Versuche
+  for (const [n, wait] of [0, 700, 1600, 3000].entries()) {
+    if (wait) await new Promise(r => setTimeout(r, wait)); if (offQ !== q) return;
+    try {
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 9000), r = await fetch(`https://${n % 2 ? 'de' : 'world'}.openfoodfacts.org/cgi/search.pl?${par}`, { signal: c.signal, referrerPolicy: 'no-referrer' }); clearTimeout(to); if (!r.ok) throw r.status; const seen = new Set();
+      offHits = ((await r.json()).products || []).map(offFood).filter(f => f && !seen.has(f.n + f.brand) && seen.add(f.n + f.brand)); offState = offHits.length ? '' : 'Dazu gibt es dort kein Produkt mit Nährwerten.'; return show();
+    } catch { if (navigator.onLine === false) break; if (n === 1) { offState = 'Open Food Facts ist gerade ausgelastet, noch ein Versuch …'; show(); } }
+  }
+  if (offQ !== q) return; offQ = ''; offState = navigator.onLine === false ? 'Für Markenprodukte brauchst du Internet.' : 'Open Food Facts ist gerade überlastet.'; if ($('#flist') && (F.q || '').trim() === q) $('#flist').innerHTML = foodRows(q);
 };
 function offFood(p) {
   const m = p.nutriments || {}, g = k => { const v = Number(m[k + '_100g']); return Number.isFinite(v) && v >= 0 ? v : null; }, k = g('energy-kcal') ?? (g('energy') != null ? g('energy') / 4.184 : null), n = String(p.product_name_de || p.product_name || '').trim().slice(0, 80);
@@ -71,7 +75,7 @@ A.fastadd = d => {
   if (d.t === 'r') { const e = recEntry(recBy(d.id), 1), un = addEntries([e]); return toast(`${e.n} eingetragen`, un); }
   if (d.t === 'o' && !keepOff(d.id)) return; const f = foodBy(d.id); if (!f) return; const g = f.pg || 100, e = mkFood(f, g), un = addEntries([e]); toast(`${f.n}, ${nf(g)} g eingetragen`, un);
 };
-I.fq = (_, el) => { F.q = el.value; const p = $('#fpop'); if (p) { p.hidden = !!F.q.trim(); p.style.display = F.q.trim() ? 'none' : 'grid'; } $('#flist').innerHTML = foodRows(); };
+I.fq = (_, el) => { F.q = el.value; offState = offQ === F.q.trim() ? offState : ''; const p = $('#fpop'); if (p) { p.hidden = !!F.q.trim(); p.style.display = F.q.trim() ? 'none' : 'grid'; } $('#flist').innerHTML = foodRows(); };
 A.again = d => { const e = recent().find(x => (x.fid || x.rid) === d.id), un = addEntries([{ ...clone(e), id: uid('e'), meal: F.meal }]); toast(`${e.n} eingetragen`, un); };
 const mkFood = (f, g) => ({ id: uid('e'), meal: F.meal, fid: f.id, n: f.n, g, ...Core.portion(f, g) });
 A.pickfood = d => {
