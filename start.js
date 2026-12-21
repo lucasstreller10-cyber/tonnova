@@ -43,7 +43,7 @@ function finishStart() {
   const p = { ...b, ...(quiet && b.goal === 'abnehmen' ? { goal: 'fit' } : {}), stepGoal: 8000, sleepGoal: 480, bar: 20, since: today(), ...(sick ? careProfile(care) : {}) }; const own = !sick && !WZ.self && ownGoal(); if (own) p.own = own; if (!sick && !WZ.self && MACP[v.mac]?.s) p.split = MACP[v.mac].s;
   if (WZ.self) { saveStart(p, null, null, null); S.tab = 'training'; S.train = 'plan'; render(); return toast('Alles bereit. Leg jetzt deinen ersten Plan an.'); }
   const o = sick ? null : dietOf(v), t = Core.goal(p), pl = Train.plan({ ...p, min: +v.tmin || 60, lvl: +v.lvl || 2, cardio: +v.cardio || 0, mob: v.mob || '' }); let mp = null;
-  if (o) { mp = makePlan(o, t); if (!mp) return toast('Mit diesen Angaben bleiben zu wenige Rezepte übrig. Gib mehr Zeit zum Kochen oder streiche etwas.'); }
+  if (o) { mp = makePlan(o, t, p, pl); if (!mp) return toast('Mit diesen Angaben bleiben zu wenige Rezepte übrig. Gib mehr Zeit zum Kochen oder streiche etwas.'); }
   ready = { p, o, pl, mp, t, care, sick, quiet }; render(); scrollTo(0, 0);
 }
 function saveStart(p, pl, o, mp) { Store.put('main', 'profile', p); if (pl && !plans().list.length) Store.put('main', 'plans', { list: [pl], active: pl.id }); if (o) Store.put('main', 'diet', o); if (mp) savePlan(mp); if (!p.quiet) setDay(today(), { kg: p.kg }); try { localStorage.removeItem('eisenzeit:entwurf'); } catch {} WZ = null; ready = null; S.pd = null; }
@@ -65,7 +65,7 @@ function boot(state) {
   if (state === 'leer') { closeSheet(); closeOver(); S.tab = 'heute'; return render(); }
   if (!booted) startAccount();
   booted = true; const h = location.hash.slice(1); if (PAGES.includes(h)) S.tab = h; if (hot?.tab && !S.hot) { Object.assign(S, hot, { hot: 1 }); }
-  render(); if (D.main.active && prof()) A.resume(); else if (prof()) resumeFlow(); syncWatch(false);
+  if (prof()) untmp(); render(); if (D.main.active && prof()) A.resume(); else if (prof()) resumeFlow(); syncWatch(false);
 }
 A.reload = () => location.reload(); A.golocal = () => Store.local();
 let hot = null;
@@ -78,5 +78,5 @@ if (window.claude?.use) {
   claude.use('downloads').then(s => downloads = s).catch(() => {});
 }
 // Über Mitternacht offen: auf den neuen Tag springen
-let dayNow = today(); setInterval(() => { if (today() !== dayNow) { if (S.date === dayNow) S.date = today(); dayNow = today(); boot('neu'); } }, 30000);
+let dayNow = today(); setInterval(() => { if (today() !== dayNow) { if (S.date === dayNow) S.date = today(); dayNow = today(); if (prof()) untmp(); boot('neu'); } }, 30000);
 addEventListener('claude:export', e => { if (S.tab === 'training' && S.train === 'verlauf') e.detail.setRows('#app main', workouts().map(w => ({ Datum: w.date, Training: w.name, Minuten: Math.round((w.end - w.start) / 6e4), Übungen: (w.ex || []).map(x => `${exBy(x.id)?.name}: ${x.sets.map(s => `${s.w}x${s.r}`).join(' ')}`).join('; ') }))); });

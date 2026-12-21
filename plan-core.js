@@ -150,7 +150,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   // Alles, was nicht auf den Teller soll: Merkmale und einzelne Zutaten (#id)
   function ban(o = {}) {
     const b = new Set(words(DIET[o.diet]?.[1])); for (const a of o.al || []) if (ALLERGY[a]) { b.add(a); if (a === 'mi') b.add('la'); }
-    for (const c of o.co || []) words(COND[c]?.ban).forEach(x => b.add(x)); for (const i of o.no || []) b.add(/^!/.test(i) ? i.slice(1) : '#' + i); return b;
+    for (const c of o.co || []) words(COND[c]?.ban).forEach(x => b.add(x)); for (const i of o.no || []) b.add(/^!/.test(i) ? i.slice(1) : '#' + i); if (o.also) for (const x of ban(o.also)) b.add(x); return b;
   }
   const bad = (id, b) => { const x = ING[id]; if (b.has('#' + id)) return ['#' + id]; return x ? [...x.fl].filter(f => b.has(f)) : []; };
   // Rezept an die Angaben anpassen. ok: false heißt, dass sich etwas nicht ersetzen lässt.
@@ -177,7 +177,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   const slots = r => { const t = r.tags || [], s = []; if (t.includes('Frühstück')) s.push(0); if (t.includes('Mittag')) s.push(1); if (t.includes('Abend')) s.push(2); if (t.includes('Snack')) s.push(3); return s.length ? s : [1, 2]; };
   function pool(o, recipes, foodBy) {
     const b = ban(o), max = o.min || 999;
-    return recipes.map(r => adapt(r, b)).filter(r => r.ok && !(r.unk && b.size) && (r.min <= max || (max < 999 && r.tags?.includes('Meal Prep') && r.min <= max + 15))).map(r => ({ r, id: r.id, n: nutri(r, foodBy), s: slots(r), prep: r.tags?.includes('Meal Prep'), like: (o.yes || []).some(y => r.ing.some(i => i[0] === y)) })).filter(x => x.n.k > 40);
+    return recipes.filter(r => !(o.hate || []).includes(r.id)).map(r => adapt(r, b)).filter(r => r.ok && !(r.unk && b.size) && (r.min <= max || (max < 999 && r.tags?.includes('Meal Prep') && r.min <= max + 15))).map(r => ({ r, id: r.id, n: nutri(r, foodBy), s: slots(r), prep: r.tags?.includes('Meal Prep'), like: (o.fav || []).includes(r.id) || (o.yes || []).concat(o.want || []).some(y => r.ing.some(i => i[0] === y)) })).filter(x => x.n.k > 40);
   }
 
   const ADD = (a, n, q) => { for (const k in n) a[k] = (a[k] || 0) + n[k] * q; return a; };
@@ -204,16 +204,17 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     return items;
   }
   // Gleiche Gerichte, neue Mengen, zum Beispiel nach einem geänderten Kalorienziel
-  function rescale(days, T, { recBy, foodBy }) {
-    return days.map(d => { const it = d.flatMap((l, slot) => l.map(i => { const r = i.r && recBy(i.r); return { i, slot, q: i.q, x: r ? { n: nutri(r, foodBy) } : null }; })), rec = it.filter(x => x.x), fix = it.filter(x => !x.x).reduce((a, x) => a + (itemSum(x.i, recBy, foodBy)?.k || 0), 0), goal = { kcal: Math.max(0, T.kcal - fix) }, k = rec.reduce((a, x) => a + x.x.n.k * x.q, 0); if (rec.length && k) { rec.forEach(x => x.q = Math.max(.5, Math.min(x.slot === 3 ? 1.5 : 3, rq(x.q * goal.kcal / k)))); tune(rec, goal); } return [0, 1, 2, 3].map(s => it.filter(x => x.slot === s).map(x => x.x ? { ...x.i, q: x.q } : x.i)); });
+  function rescale(days, Ts, { recBy, foodBy }) {
+    return days.map((d, di) => { const T = Array.isArray(Ts) ? Ts[di] : Ts; const it = d.flatMap((l, slot) => l.map(i => { const r = i.r && recBy(i.r); return { i, slot, q: i.q, x: r ? { n: nutri(r, foodBy) } : null }; })), rec = it.filter(x => x.x), fix = it.filter(x => !x.x).reduce((a, x) => a + (itemSum(x.i, recBy, foodBy)?.k || 0), 0), goal = { kcal: Math.max(0, T.kcal - fix) }, k = rec.reduce((a, x) => a + x.x.n.k * x.q, 0); if (rec.length && k) { rec.forEach(x => x.q = Math.max(.5, Math.min(x.slot === 3 ? 1.5 : 3, rq(x.q * goal.kcal / k)))); tune(rec, goal); } return [0, 1, 2, 3].map(s => it.filter(x => x.slot === s).map(x => x.x ? { ...x.i, q: x.q } : x.i)); });
   }
   // Wochenplan: viele Tageskombinationen durchrechnen und die beste behalten
-  function generate(o, T, { recipes, foodBy, seed = 1 }) {
-    let z = seed % 2147483646 + 1; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647, P = pool(o, recipes, foodBy), L = limits(o, T), snack = o.snack !== false, sp = SPLIT[snack ? 4 : 3], by = [0, 1, 2, 3].map(i => P.filter(x => x.s.includes(i) || (i === 1 && x.s.includes(2)) || (i === 2 && x.s.includes(1))));
+  function generate(o, Ts, { recipes, foodBy, seed = 1 }) {
+    const week = Array.isArray(Ts); let T = week ? Ts[0] : Ts;
+    let z = seed % 2147483646 + 1; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647, P = pool(o, recipes, foodBy), snack = o.snack !== false, sp = SPLIT[snack ? 4 : 3], by = [0, 1, 2, 3].map(i => P.filter(x => x.s.includes(i) || (i === 1 && x.s.includes(2)) || (i === 2 && x.s.includes(1))));
     const need = snack ? [0, 1, 2, 3] : [0, 1, 2], empty = need.filter(i => !by[i].length); if (empty.length) return { fail: empty, pool: by.map(x => x.length) };
     const ctx = { used: {}, meat: 0, egg: 0, d: 0 }, days = [];
     for (let d = 0; d < 7; d++) {
-      ctx.d = d; let best = null, bc = 1e9;
+      ctx.d = d; if (week) T = Ts[d]; const L = limits(o, T); let best = null, bc = 1e9;
       for (let t = 0; t < 1400; t++) {
         const items = need.map(i => { const x = by[i][Math.floor(rnd() * by[i].length)]; return { x, slot: i, q: Math.max(.5, Math.min(i === 3 ? 1.5 : 2.5, rq(T.kcal * sp[i] / x.n.k))) }; });
         tune(items, T);

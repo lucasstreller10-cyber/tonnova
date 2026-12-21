@@ -12,7 +12,7 @@ function startWorkout(d) {
   W = { id: 'w' + now, start: now, date: today(), name: d.name, planId: d.id ? plan()?.id : null, dayId: d.id || null, ex: [] };
   W.ex = d.ex.map(makeEx); open = 0; saveW(); closeSheet(); showW(); if (!W.ex.length) A.wadd();
 }
-A.startday = d => { const x = plan().days.find(x => x.id === d.d); if (D.main.active) return A.resume(); x.kind ? startFlow(x) : x.warm ? startFlow({ kind: 'mob', name: 'Aufwärmen', routine: Train.warmFor(x), min: x.warm }, x) : startWorkout(x); };
+A.startday = d => { const x = todayVer(plan().days.find(x => x.id === d.d)); if (D.main.active) return A.resume(); x.kind ? startFlow(x) : x.warm ? startFlow({ kind: 'mob', name: 'Aufwärmen', routine: Train.warmFor(x), min: x.warm }, x) : startWorkout(x); };
 A.startfree = () => startWorkout({ name: 'Freies Training', ex: [] });
 A.againw = d => { const w = D.workouts[d.id]; startWorkout({ name: w.name, ex: w.ex.map(e => ({ id: e.id, sets: e.sets.filter(Core.isWork).length || 3, lo: e.lo || 8, hi: e.hi || 12, rest: e.rest || 90 })) }); };
 A.editw = d => { if (D.main.active) return toast('Beende zuerst das laufende Training.'); W = clone(D.workouts[d.id]); W.edit = true; W.ex.forEach(e => { e.lo ||= 8; e.hi ||= 12; e.rest ||= 90; }); open = 0; closeSheet(); showW(); };

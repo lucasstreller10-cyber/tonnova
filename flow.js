@@ -16,7 +16,7 @@ const flowLeft = () => FW.paused ? FW.left : FW.end - Date.now();
 function drawFlow() {
   const b = FW.blocks[FW.i], nx = FW.blocks.slice(FW.i + 1).filter(x => x.lv)[b.lv ? 0 : 1], C = 2 * Math.PI * 130;
   $('#over').innerHTML = `<div class="obar"><div class="wrap"><button class="icb" data-a="fdrop" aria-label="Einheit abbrechen">${ic('x')}</button><div style="flex:1"><h2>${esc(FW.day.name)}</h2><p class="s n" id="ftot"></p></div><button class="icb" data-a="fvoice" aria-pressed="${voiceOn()}" aria-label="Ansage ${voiceOn() ? 'ausschalten' : 'einschalten'}">${ic(voiceOn() ? 'sound' : 'mute')}</button></div></div>
-  <div class="wrap flow lv${b.lv}"><div class="fring"><svg viewBox="0 0 280 280" aria-hidden="true"><circle cx="140" cy="140" r="130"/><circle class="p" id="fp" cx="140" cy="140" r="130" stroke-dasharray="${C}"/></svg><div><p class="s">${b.lv ? ['', 'Ruhig', 'Zügig', 'Hart'][FW.day.kind === 'mob' ? 0 : b.lv] : 'Gleich'}</p><b class="n" id="ft" role="timer"></b></div></div>
+  <div class="wrap flow lv${b.lv}"><div class="fring">${FW.day.kind === 'mob' ? figure(b.n, 'infl') : ''}<svg class="rg" viewBox="0 0 280 280" aria-hidden="true"><circle cx="140" cy="140" r="130"/><circle class="p" id="fp" cx="140" cy="140" r="130" stroke-dasharray="${C}"/></svg><div><p class="s">${b.lv ? ['', 'Ruhig', 'Zügig', 'Hart'][FW.day.kind === 'mob' ? 0 : b.lv] : 'Gleich'}</p><b class="n" id="ft" role="timer"></b></div></div>
   <div class="fnow" aria-live="polite"><h1>${esc(b.n)}</h1><p>${esc(b.cue || '')}</p></div><p class="s">${nx ? `Danach: ${esc(nx.n)}` : 'Letzter Abschnitt'}</p>
   <div class="fbtn"><button class="rnd" data-a="fstep" data-n="-1" aria-label="Zurück">${ic('left')}</button><button class="fplay" data-a="fpause" aria-label="${FW.paused ? 'Weiter' : 'Pause'}">${ic(FW.paused ? 'play' : 'pause')}</button><button class="rnd" data-a="fstep" data-n="1" aria-label="Nächster Abschnitt">${ic('right')}</button></div>
   <button class="b l" data-a="${FW.then ? 'fdone' : 'fstop'}">${FW.then ? 'Direkt zum Training' : 'Beenden und speichern'}</button></div>`; paintFlow();
@@ -40,7 +40,7 @@ A.fstop = () => { const s = (Date.now() - FW.start - FW.lost - (FW.paused ? Date
 A.fdone = () => finishFlow();
 function finishFlow() {
   const f = FW, now = Date.now(), lost = f.lost + (f.paused ? now - f.paused : 0); hideFlow();
-  if (f.then) { const d = plan()?.days.find(x => x.id === f.then); return d ? startWorkout(d) : render(1); }
+  if (f.then) { const d = plan()?.days.find(x => x.id === f.then); return d ? startWorkout(todayVer(d)) : render(1); }
   const planned = Train.length(f.blocks) * 1000, end = Math.min(now, f.start + lost + planned + 6e4), id = 'w' + f.start, w = { id, date: Core.iso(new Date(f.start)), start: f.start, end: Math.max(f.start + 6e4, end - lost), name: f.day.name, ...(f.day.kind === 'mob' ? { mob: true } : { cardio: true }), ...(f.day.id && { planId: f.planId, dayId: f.day.id }) };
   Store.put('workouts', id, w, 0); beep(1); say('Geschafft'); render();
   openSheet('Geschafft!', `<div style="display:flex;align-items:center;gap:18px"><img class="fi" src="img/konfetti.webp" width="84" height="84" alt=""><p>${esc(w.name)}, ${Math.max(1, Math.round((w.end - w.start) / 6e4))} Minuten.</p></div>${w.cardio ? `<label>Strecke in km<input data-i="fkm" data-id="${id}" inputmode="decimal" placeholder="optional"></label>` : ''}<label>Notiz<textarea data-i="wnote" data-id="${id}" placeholder="Wie lief es?" style="min-height:80px"></textarea></label><button class="b w" data-a="sheetclose">Fertig</button>`);

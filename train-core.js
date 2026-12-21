@@ -98,5 +98,5 @@ const Train = (() => {
   const title = (sport, mode) => mode === 'gehlauf' ? 'Gehen und Laufen' : `${sport} ${CMODE[mode][1]}`;
   const blocks = (d, done) => d.kind === 'mob' ? mobility(d.routine, d.min) : cardio(d, done), length = b => b.reduce((a, x) => a + x.s, 0);
   const warmFor = d => /unterk|bein/i.test(d.name) ? 'warmlo' : /oberk|push|pull/i.test(d.name) ? 'warmup' : 'warm';
-  return { plan, weekSets, secs, blocks, length, mobility, cardio, warmFor, title, SPLITS, FOCUS, AVOID, LEVEL, CMODE, ROUT, MOVE };
+  return { plan, weekSets, secs, blocks, length, mobility, cardio, warmFor, title, BW, SPLITS, FOCUS, AVOID, LEVEL, CMODE, ROUT, MOVE };
 })();

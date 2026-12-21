@@ -60,7 +60,7 @@ const secT = s => s >= 60 ? `${Math.floor(s / 60)}:${Core.pad(s % 60)} Min.` : `
 function flowList(b) {
   const l = b.filter(x => x.lv), out = [], seen = new Map();
   for (const x of l) { const n = x.n.replace(/ (links|rechts)$/, ''), k = n + x.s, y = seen.get(k); if (y) { y.c++; y.two ||= n !== x.n; } else { const z = { n, s: x.s, c: 1, two: false, cue: x.cue }; seen.set(k, z); out.push(z); } }
-  return `<ul class="gl">${out.map(x => `<li><span><b>${esc(x.n)}</b>${/^Runde/.test(x.cue) ? '' : `<br><span class="s">${esc(x.cue)}</span>`}</span><span class="s n">${x.two ? `${secT(x.s)} je Seite` : x.c > 1 ? `${x.c} × ${secT(x.s)}` : secT(x.s)}</span></li>`).join('')}</ul>`;
+  return `<ul class="gl">${out.map(x => `<li>${figure(x.n, 'mini')}<span style="flex:1"><b>${esc(x.n)}</b>${/^Runde/.test(x.cue) ? '' : `<br><span class="s">${esc(x.cue)}</span>`}</span><span class="s n">${x.two ? `${secT(x.s)} je Seite` : x.c > 1 ? `${x.c} × ${secT(x.s)}` : secT(x.s)}</span></li>`).join('')}</ul>`;
 }
 const flowInfo = x => openSheet(x.name, `<p class="s">${dayLine(x)}</p>${x.kind === 'cardio' ? `<p>${Train.CMODE[x.mode][2]}</p>` : ''}${flowList(Train.blocks(x, doneOf(x)))}<div class="btns foot"><button class="b" data-a="startday" data-d="${x.id}">Einheit starten</button></div>`);
 

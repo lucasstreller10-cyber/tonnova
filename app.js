@@ -7,7 +7,7 @@ const allEx = () => EXERCISES.concat(D.main.exercises?.list || []);
 const exBy = id => allEx().find(e => e.id === id);
 const allFoods = () => Store.all('foods').concat(FOODS), foodBy = id => D.foods[id] || FOODS.find(f => f.id === id) || FoodDB.byId(id);
 // Rezepte immer passend zu Ernährungsweise, Unverträglichkeiten und Krankheiten zeigen
-const fitted = new Map(), fitRec = r => { const o = D.main.diet; if (!o || !r) return r; const k = r.id + JSON.stringify([o.diet, o.al, o.co, o.no]); if (r.own || !fitted.has(k)) { if (fitted.size > 900) fitted.clear(); fitted.set(k, Meal.adapt(r, Meal.ban(o))); } return fitted.get(k); };
+const fitted = new Map(), fitRec = r => { const o = dietE(); if (!r || (!D.main.diet && !o.also)) return r; const k = r.id + JSON.stringify([o.diet, o.al, o.co, o.no, o.also]); if (r.own || !fitted.has(k)) { if (fitted.size > 900) fitted.clear(); fitted.set(k, Meal.adapt(r, Meal.ban(o))); } return fitted.get(k); };
 const allRec = () => Store.all('recipes').concat(RECIPES).map(fitRec), recBy = id => fitRec(D.recipes[id] || RECIPES.find(r => r.id === id)), recSum = r => Core.recipeSum(r, foodBy);
 const workouts = () => Store.all('workouts').sort((a, b) => b.start - a.start), strength = () => workouts().filter(w => w.ex);
 const plans = () => D.main.plans || { list: [], active: null }, plan = () => plans().list.find(p => p.id === plans().active) || plans().list[0] || null;
@@ -58,8 +58,8 @@ const liftMin = d => Math.round(d.ex.reduce((a, e) => a + e.sets * (40 + e.rest)
 const weekDots = () => { const s = Core.weekStart(today()), did = new Set(workouts().map(w => w.date)); return [...'MDMDFSS'].map((l, i) => { const d = Core.addDays(s, i); return `<span class="${did.has(d) ? 'a' : ''} ${d === today() ? 'h' : ''}"><i>${did.has(d) ? ic('check') : ''}</i>${l}</span>`; }).join(''); };
 const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'; };
 V.heute = () => {
-  const p = prof(), pl = plan(), next = Core.nextDay(pl, workouts()), act = D.main.active, n = weekCount(), did = workouts().filter(w => w.date === today()), d = day(today()), t = goalT(), s = Core.sum(d.food || []);
-  const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id) && !(p.quiet && ['fast', 'slow', 'bulk', 'protein'].includes(x.id))).slice(0, 2);
+  const p = prof(), pl = plan(), nx0 = Core.nextDay(pl, workouts()), next = nx0 && todayVer(nx0), act = D.main.active, n = weekCount(), did = workouts().filter(w => w.date === today()), d = day(today()), t = dayT(), s = Core.sum(d.food || []);
+  const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id) && !(pl && x.id === 'sleep') && !(p.quiet && ['fast', 'slow', 'bulk', 'protein'].includes(x.id))).slice(0, 2);
   const title = act ? esc(act.name) : did.length ? `${esc(did[0].name)} geschafft` : next ? esc(next.name) : 'Freies Training';
   const sub = act ? 'Dein Training läuft' : did.length ? (next ? `Als Nächstes: ${esc(next.name)}` : 'Jetzt ist Erholung dran.') : next ? dayLine(next) : 'Leg einen Plan an oder trainiere einfach los.';
   const disc = dayDisc([{ p: n / weekGoal(), label: 'Training', value: `${n} von ${weekGoal()}`, note: 'diese Woche', a: 'tab', v: 'training' }, p.quiet ? { p: (d.sleep || 0) / (p.sleepGoal || 480), label: 'Schlaf', value: d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen', em: !d.sleep, a: 'health' } : { p: s.k / t.kcal, label: 'Essen', value: nf(s.k, 0), note: `von ${nf(t.kcal, 0)} kcal`, a: 'tab', v: 'essen' },
@@ -67,6 +67,7 @@ V.heute = () => {
   return `<header class="field hero"><div class="wrap"><div class="top"><div><p class="s">${dLong(today())}</p><h1>${hello()}</h1></div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>${disc}</div></header>
   <main class="wrap" style="padding-top:4px"><div class="next"><div class="hd"><div><p class="s">${act || did.length ? 'Heute' : 'Als Nächstes'}</p><h2>${title}</h2><p class="s">${sub}</p></div>${dayMark(act || did.length ? null : next)}</div>
   <div class="week" role="img" aria-label="${n} von ${weekGoal()} Trainings diese Woche">${weekDots()}</div>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div>
+  ${coachCard()}${teamCard()}
   ${tips.length ? `<section><h2>Empfehlungen für heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
   ${p.quiet ? '' : todayPlan()}
   <section><div class="hd"><h2>Dein Tag</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="bento">
@@ -115,7 +116,7 @@ A.saveweigh = f => {
 V.training = () => head('Training', '', seg('train', [['plan', 'Plan'], ['cardio', 'Cardio'], ['mob', 'Mobility'], ['uebungen', 'Übungen'], ['verlauf', 'Verlauf']])) + `<main class="wrap">${{ plan: vPlan, cardio: vCardio, mob: vMob, uebungen: vEx, verlauf: vHist }[S.train]()}</main>`;
 const exLine = e => { const x = exBy(e.id); return `${esc(x?.name || 'Gelöschte Übung')}`; };
 function vPlan() {
-  const p = plan(), nx = Core.nextDay(p, workouts());
+  const p = plan(), nxo = Core.nextDay(p, workouts()), nx = nxo && todayVer(nxo);
   if (!p) return `<div class="empty"><h2>Noch kein Plan</h2><p>Lass dir einen Plan empfehlen oder trag deinen eigenen ein.</p><button class="b" data-a="newplan">Plan anlegen</button><button class="t" data-a="startfree">Ohne Plan trainieren</button></div>`;
   const rest = p.days.filter(d => d.id !== nx?.id);
   return `${nx ? `<div class="feat"><div class="hd"><div><p class="s">Als Nächstes</p><h2>${esc(nx.name)}</h2><p class="s">${dayLine(nx)}</p></div>${dayMark(nx)}</div>${nx.kind ? `<p>${nx.kind === 'cardio' ? Train.CMODE[nx.mode][2] : Train.ROUT[nx.routine]?.[1] || ''}</p>` : ''}<div class="list" ${nx.kind ? 'hidden' : ''}>${nx.ex.slice(0, 4).map(e => `<button class="row" data-a="exinfo" data-id="${e.id}"><span class="g">${exLine(e)}</span><span class="s n">${e.sets} × ${e.lo === e.hi ? e.lo : `${e.lo}–${e.hi}`}</span></button>`).join('')}</div>${nx.ex.length > 4 ? `<button class="t" style="margin:-10px 0" data-a="dayinfo" data-d="${nx.id}">${nx.ex.length - 4} weitere Übungen</button>` : ''}<button class="b go w" data-a="startday" data-d="${nx.id}">${nx.kind ? 'Einheit starten' : 'Training starten'}</button></div>` : ''}
@@ -220,7 +221,7 @@ A.saveplan = () => {
 /* ---------- Profil ---------- */
 A.profile = () => {
   const p = prof(), t = goalT();
-  openSheet('Profil', `<div id="acc">${accBox()}</div>${p.quiet ? '' : `<button class="row panel" style="display:flex" data-a="assist"><span class="g"><b>Ernährung und Unverträglichkeiten</b><span class="s">${dietLine()}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="macros"><span class="g"><b>Kalorien und Makros</b><span class="s">${nf(t.kcal, 0)} kcal, ${macLine(t)}</span></span>${ic('right')}</button>`}<form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
+  openSheet('Profil', `<div id="acc">${accBox()}</div>${p.quiet ? '' : `<button class="row panel" style="display:flex" data-a="assist"><span class="g"><b>Ernährung und Unverträglichkeiten</b><span class="s">${dietLine()}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="macros"><span class="g"><b>Kalorien und Makros</b><span class="s">${nf(t.kcal, 0)} kcal, ${macLine(t)}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="mate"><span class="g"><b>Kochen für zwei</b><span class="s">${mate() ? `Mit ${esc(mate().n)}, ${nf(mate().kcal, 0)} kcal` : 'Ein Gericht, zwei Ziele'}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="team"><span class="g"><b>Trainingspartner</b><span class="s">${team() ? 'Euer gemeinsames Wochenziel' : 'Zusammen ein Wochenziel erreichen'}</span></span>${ic('right')}</button>`}<form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
   <div class="f2"><label>Schritte am Tag<input id="pf-st" name="stepGoal" inputmode="numeric" value="${p.stepGoal || 8000}"></label><label>Schlafziel in Stunden<input id="pf-sl" name="sleepGoal" inputmode="decimal" value="${nf((p.sleepGoal || 480) / 60)}"></label></div>
   <label>Gewicht deiner Langhantel<select id="pf-bar" name="bar">${[20, 15, 10, 7.5].map(b => `<option value="${b}" ${b === (p.bar || 20) ? 'selected' : ''}>${nf(b)} kg</option>`).join('')}</select></label>
   <label class="sw">Essen, Kalorien und Gewicht ausblenden<input type="checkbox" id="pf-q" name="quiet" ${p.quiet ? 'checked' : ''}></label>
