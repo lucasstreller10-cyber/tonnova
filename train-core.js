@@ -123,5 +123,18 @@ const Train = (() => {
   const title = (sport, mode) => mode === 'gehlauf' ? 'Gehen und Laufen' : mode === 'lang' ? ({ Laufen: 'Langer Lauf', Radfahren: 'Lange Ausfahrt', Gehen: 'Lange Wanderung' }[sport] || `${sport} lang`) : `${sport} ${CMODE[mode][1]}`;
   const blocks = (d, done) => d.kind === 'mob' ? mobility(d.routine, d.min) : cardio(d, done), length = b => b.reduce((a, x) => a + x.s, 0);
   const warmFor = d => /unterk|bein|sprung|lauf|berg|schlitten/i.test(d.name) ? 'warmlo' : /oberk|push|pull/i.test(d.name) ? 'warmup' : 'warm';
-  return { ctx, longMin, plan, weekSets, secs, blocks, length, mobility, cardio, warmFor, title, BW, SPLITS, FOCUS, AVOID, LEVEL, CMODE, ROUT, MOVE };
+  // Gleichwertige Übungen aus demselben Bewegungsmuster
+  function alts(id, eq, lvl, avoid, used) { const ban = new Set((avoid || []).flatMap(a => AVOID[a]?.[1] || [])), P = { ...POOL[eq], ...XTRA[eq] }, big = Object.keys(P).sort((a, b) => BIG.has(b) - BIG.has(a)); for (const s of big) { const l = w(P[s]); if (!l.includes(id)) continue; const x = l.find(y => y !== id && !used.has(y) && !ban.has(y) && !(lvl === 1 && HARD.has(y))); if (x) return x; } return null; }
+  // Beste Verteilung auf die Wochentage: Muskeln und harte Einheiten bekommen Abstand, Langes liegt am Wochenende
+  function arrange(days, wd, muscleOf) {
+    const n = days.length; if (n !== wd.length || n < 2 || n > 7) return null; const M = days.map(d => { const m = {}; for (const e of d.ex || []) { const x = muscleOf(e.id); if (!x) continue; m[x.m] = (m[x.m] || 0) + e.sets; for (const s of x.sec || []) m[s] = (m[s] || 0) + e.sets * .3; } return m; });
+    const legs = M.map(m => (m.quad || 0) + (m.hams || 0) + (m.glutes || 0)), run = days.map(d => d.kind === 'cardio' && !['Schwimmen', 'Rudern'].includes(d.sport)), hard = days.map(d => d.kind === 'cardio' && ['lang', 'tempo', 'sprint', 'intervall', 'stationen'].includes(d.mode));
+    const pair = (a, b, gap) => { let c = 0; for (const m in M[a]) if (M[b][m]) c += Math.min(M[a][m], M[b][m]); if (run[b] && hard[b]) c += Math.min(14, legs[a]) * 1.2; if (run[a] && hard[a]) c += Math.min(14, legs[b]) * .9; if (hard[a] && hard[b]) c += 16; return gap === 1 ? c : gap === 2 ? c * .3 : 0; };
+    const C = [1, 2].map(g => days.map((_, a) => days.map((_, b) => a === b ? 0 : pair(a, b, g)))); let best = null, bc = 1e9; const cur = [], used = Array(n).fill(false);
+    const gapAt = (i, j) => { const g = (wd[j] - wd[i] + 7) % 7; return g === 1 || g === 2 ? g : 0; };
+    (function go(i, c) { if (c >= bc) return; if (i === n) { let x = c; for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) { const g = gapAt(a, b); if (g) x += C[g - 1][cur[a]][cur[b]]; } if (x < bc - 1e-9) { bc = x; best = [...cur]; } return; }
+      for (let k = 0; k < n; k++) { if (used[k]) continue; let x = c + Math.abs(k - i) * .05; if (days[k].mode === 'lang') x += wd[i] === 6 ? 0 : wd[i] === 5 ? 1 : 12; for (let a = 0; a < i; a++) { const g = gapAt(a, i); if (g) x += C[g - 1][cur[a]][k]; } used[k] = true; cur.push(k); go(i + 1, x); cur.pop(); used[k] = false; } })(0, 0);
+    const cal = Array(7).fill(null); wd.forEach((d, i) => cal[d] = days[best[i]].id); return cal;
+  }
+  return { ctx, alts, arrange, longMin, plan, weekSets, secs, blocks, length, mobility, cardio, warmFor, title, BW, SPLITS, FOCUS, AVOID, LEVEL, CMODE, ROUT, MOVE };
 })();

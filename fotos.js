@@ -2,7 +2,9 @@
 const Pics = (() => {
   let p = null; const db = () => p ||= new Promise((ok, no) => { const r = indexedDB.open('tonnova-fotos', 1); r.onupgradeneeded = () => r.result.createObjectStore('f', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => { p = null; no(r.error); }; });
   const run = async (m, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('f', m), r = f(t.objectStore('f')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
-  return { all: async () => (await run('readonly', s => s.getAll())).sort((a, b) => a.t - b.t), put: x => run('readwrite', s => s.put(x)), del: id => run('readwrite', s => s.delete(id)), clear: () => run('readwrite', s => s.clear()) };
+  // Mehrere Konten auf einem Gerät: Jeder sieht nur seine eigenen Fotos
+  const me = () => acc()?.user()?.id || '', every = () => run('readonly', s => s.getAll()), mine = async () => (await every()).filter(x => (x.u || '') === me());
+  return { claim: async u => { for (const x of await every()) if (!x.u && u) await run('readwrite', s => s.put({ ...x, u })); }, all: async () => (await mine()).sort((a, b) => a.t - b.t), put: x => run('readwrite', s => s.put({ ...x, u: me() })), del: id => run('readwrite', s => s.delete(id)), clear: async (l) => { for (const x of l || await mine()) await run('readwrite', s => s.delete(x.id)); } };
 })();
 const POSE = { vorn: 'Von vorn', seite: 'Von der Seite', hinten: 'Von hinten' };
 let FX = { pose: 'vorn', list: [], url: {}, a: null, b: null, s: 50 }, FC = null;

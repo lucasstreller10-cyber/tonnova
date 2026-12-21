@@ -28,7 +28,7 @@ function drawGP() {
 }
 const keepOpt = () => { const { goal, days, eq, seed, style, ...o } = GO; Store.put('main', 'trainopt', clone(o)); };
 A.gagain = () => { GO.seed++; GP = Train.plan(GO); drawGP(); toast('Andere Übungen eingesetzt'); };
-A.gtake = () => { keepOpt(); const old = clone(plans()), ps = clone(old); ps.list.push(clone(GP)); ps.active = GP.id; Store.put('main', 'plans', ps); closeSheet(); S.tab = 'training'; S.train = 'plan'; render(); toast(mplan()?.kind === 'auto' && !prof().quiet ? 'Plan übernommen. Essensplan auch neu erstellen?' : 'Plan übernommen', mplan()?.kind === 'auto' && !prof().quiet ? () => A.preroll() : () => { Store.put('main', 'plans', old); render(1); }, mplan()?.kind === 'auto' && !prof().quiet ? 'Ja' : 'Rückgängig'); };
+A.gtake = () => { keepOpt(); const old = clone(plans()), ps = clone(old); const wd = prof().wd?.length === GP.week ? prof().wd : Tag.week(GP.week); ps.list.push(placed({ ...clone(GP), from: today() }, wd)); ps.active = GP.id; Store.put('main', 'plans', ps); saveProfile({ wd }); S.cd = null; S.cw = null; closeSheet(); S.tab = 'training'; S.train = 'plan'; render(); toast(mplan()?.kind === 'auto' && !prof().quiet ? 'Plan übernommen. Essensplan auch neu erstellen?' : 'Plan übernommen', mplan()?.kind === 'auto' && !prof().quiet ? () => A.preroll() : () => { Store.put('main', 'plans', old); render(1); }, mplan()?.kind === 'auto' && !prof().quiet ? 'Ja' : 'Rückgängig'); };
 A.gedit = () => { keepOpt(); editPlan(clone(GP)); };
 
 /* ---------- Cardio und Mobility ---------- */
