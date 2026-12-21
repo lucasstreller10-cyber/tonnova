@@ -6,7 +6,7 @@ const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(
 const dLong = s => Core.parse(s).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 const dShort = s => Core.parse(s).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 const dRel = s => { const n = Core.diffDays(s, Core.today()); return n === 0 ? 'Heute' : n === 1 ? 'Gestern' : n === -1 ? 'Morgen' : n > 1 && n < 7 ? `Vor ${n} Tagen` : dShort(s); };
-const clone = o => JSON.parse(JSON.stringify(o));
+const clone = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
 const pct = (a, b) => b ? Math.max(0, Math.min(100, a / b * 100)) : 0;
 const track = (a, b, col) => `<span class="tr"><i style="width:${pct(a, b)}%${col ? `;background:var(--${col})` : ''}"></i></span>`;
 

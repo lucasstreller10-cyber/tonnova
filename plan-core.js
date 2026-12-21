@@ -198,6 +198,15 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     }
     const ids = items.map(i => i.x.id); if (new Set(ids).size < ids.length) c += 60; return c;
   }
+  // Portionen so ändern, dass der Tag zum Kalorienziel passt
+  function tune(items, T) {
+    for (let g = 0; g < 24; g++) { const df = T.kcal - items.reduce((a, i) => a + i.x.n.k * i.q, 0); if (Math.abs(df) < T.kcal * .035) break; const i = items.filter(i => df > 0 ? i.q < (i.slot === 3 ? 1.5 : 3) : i.q > .5).sort((a, b) => Math.abs(Math.abs(df) - a.x.n.k * STEP) - Math.abs(Math.abs(df) - b.x.n.k * STEP) || a.q - b.q)[0]; if (!i || Math.abs(Math.abs(df) - i.x.n.k * STEP) >= Math.abs(df)) break; i.q += df > 0 ? STEP : -STEP; }
+    return items;
+  }
+  // Gleiche Gerichte, neue Mengen, zum Beispiel nach einem geänderten Kalorienziel
+  function rescale(days, T, { recBy, foodBy }) {
+    return days.map(d => { const it = d.flatMap((l, slot) => l.map(i => { const r = i.r && recBy(i.r); return { i, slot, q: i.q, x: r ? { n: nutri(r, foodBy) } : null }; })), rec = it.filter(x => x.x), fix = it.filter(x => !x.x).reduce((a, x) => a + (itemSum(x.i, recBy, foodBy)?.k || 0), 0), goal = { kcal: Math.max(0, T.kcal - fix) }, k = rec.reduce((a, x) => a + x.x.n.k * x.q, 0); if (rec.length && k) { rec.forEach(x => x.q = Math.max(.5, Math.min(x.slot === 3 ? 1.5 : 3, rq(x.q * goal.kcal / k)))); tune(rec, goal); } return [0, 1, 2, 3].map(s => it.filter(x => x.slot === s).map(x => x.x ? { ...x.i, q: x.q } : x.i)); });
+  }
   // Wochenplan: viele Tageskombinationen durchrechnen und die beste behalten
   function generate(o, T, { recipes, foodBy, seed = 1 }) {
     let z = seed % 2147483646 + 1; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647, P = pool(o, recipes, foodBy), L = limits(o, T), snack = o.snack !== false, sp = SPLIT[snack ? 4 : 3], by = [0, 1, 2, 3].map(i => P.filter(x => x.s.includes(i) || (i === 1 && x.s.includes(2)) || (i === 2 && x.s.includes(1))));
@@ -207,7 +216,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
       ctx.d = d; let best = null, bc = 1e9;
       for (let t = 0; t < 1400; t++) {
         const items = need.map(i => { const x = by[i][Math.floor(rnd() * by[i].length)]; return { x, slot: i, q: Math.max(.5, Math.min(i === 3 ? 1.5 : 2.5, rq(T.kcal * sp[i] / x.n.k))) }; });
-        for (let g = 0; g < 6; g++) { const k = items.reduce((a, i) => a + i.x.n.k * i.q, 0), df = T.kcal - k; if (Math.abs(df) < T.kcal * .035) break; const i = items.filter(i => df > 0 ? i.q < (i.slot === 3 ? 1.5 : 2.5) : i.q > .5).sort((a, b) => Math.abs(Math.abs(df) - a.x.n.k * STEP) - Math.abs(Math.abs(df) - b.x.n.k * STEP))[0]; if (!i) break; i.q += df > 0 ? STEP : -STEP; }
+        tune(items, T);
         const c = cost(items, L, ctx); if (c < bc) { bc = c; best = items; }
       }
       if (best.some(i => i.x.n.meat)) ctx.meat++; if (best.some(i => i.x.n.egg)) ctx.egg++; for (const i of best) (ctx.used[i.x.id] ||= []).push({ d, slot: i.slot });
@@ -231,5 +240,5 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     const t = {}; for (const d of ds) for (const i of plan.days[d].flat()) { if (i.r) { const r = recBy(i.r); if (!r) continue; for (const x of r.ing) { const id = Array.isArray(x) ? x[0] : '=' + x.n, g = (Array.isArray(x) ? x[1] : x.g || 0) * i.q / (r.serv || 1) * pers; t[id] = (t[id] || 0) + g; } } else t[i.f] = (t[i.f] || 0) + i.g * pers; }
     const ord = Object.fromEntries(AISLE.map(([k], i) => [k, i])); return Object.entries(t).map(([id, g]) => ({ id: id[0] === '=' ? null : id, n: id[0] === '=' ? id.slice(1) : null, g: Math.ceil(g / 5) * 5, cat: ING[id]?.cat || '' })).sort((a, b) => ord[a.cat] - ord[b.cat]);
   }
-  return { ING, SWAP, DIET, ALLERGY, COND, CARE, AISLE, FLAGN, ban, adapt, nutri, pool, slots, generate, alternatives, itemSum, daySum, shop, limits };
+  return { ING, SWAP, DIET, ALLERGY, COND, CARE, AISLE, FLAGN, ban, adapt, nutri, pool, slots, generate, rescale, alternatives, itemSum, daySum, shop, limits };
 })();

@@ -25,6 +25,6 @@ function makeDemo() {
     if (!i) { d.steps = 4120; d.sleep = 442; d.water = 750; d.food = d.food.slice(0, 1); }
     out.days[date] = d;
   }
-  const o = { diet: 'alles', al: [], co: [], no: [], yes: [], min: 35, snack: true, pers: 1 }, mp = Meal.generate(o, Core.targets(p), { recipes: RECIPES, foodBy: i => F[i], seed: 5 }); out.main.diet = o; out.main.mealplan = { kind: 'auto', days: mp.days, at: now };
+  const o = { diet: 'alles', al: [], co: [], no: [], yes: [], min: 35, snack: true, pers: 1 }, mp = Meal.generate(o, Core.targets(p), { recipes: RECIPES, foodBy: i => F[i], seed: 5 }); out.main.diet = o; out.main.mealplan = { kind: 'auto', days: mp.days, at: now, kcal: Core.targets(p).kcal };
   return out;
 }

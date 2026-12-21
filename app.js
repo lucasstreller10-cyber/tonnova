@@ -38,6 +38,8 @@ A.quickadd = () => { const act = D.main.active, nx = Core.nextDay(plan(), workou
 A.quickwater = () => { closeSheet(); A.water({ date: today(), n: 250 }); toast(`${nf((day(today()).water || 0) / 1000, 2)} l Wasser heute`, () => A.water({ date: today(), n: -250 })); };
 A.seg = d => { S[d.k] = d.v; render(); };
 A.sheetclose = closeSheet; A.sheetback = () => sheetBack?.();
+// Nie stumm stehen bleiben: unerwartete Fehler sagen, damit man sie melden kann
+let errAt = 0; addEventListener('error', e => { if (!e.message || Date.now() - errAt < 4000) return; errAt = Date.now(); toast(`Das hat nicht geklappt. Fehler: ${String(e.message).slice(0, 90)}`); });
 const hash = () => { try { history.replaceState(null, '', '#' + S.tab); } catch {} };
 
 sheet.addEventListener('close', () => { if (S.stale && !sheet.open && $('#over').hidden) { S.stale = false; render(1); } });
@@ -60,7 +62,7 @@ V.heute = () => {
   return `<header class="field hero"><div class="wrap"><div class="top"><div><p class="s">${dLong(today())}</p><h1>${hello()}</h1></div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>${disc}</div></header>
   <main class="wrap" style="padding-top:4px"><div class="next"><div class="hd"><div><p class="s">${act || did.length ? 'Heute' : 'Als Nächstes'}</p><h2>${title}</h2><p class="s">${sub}</p></div><span class="mark"><img class="fi" src="img/dumbbell.webp" width="50" height="50" alt=""></span></div>
   <div class="week" role="img" aria-label="${n} von ${p.days} Trainings diese Woche">${weekDots()}</div>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div>
-  ${tips.length ? `<section><h2>Für dich heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
+  ${tips.length ? `<section><h2>Empfehlungen für heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
   ${p.quiet ? '' : todayPlan()}
   <section><div class="hd"><h2>Dein Tag</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="bento">
     ${p.quiet ? '' : `<div class="tile wide" style="min-height:0;gap:14px"><div class="hd"><span class="k">${ic('food')}Nährwerte</span><button class="rnd" data-a="addfood" data-date="${today()}" aria-label="Essen eintragen">${ic('plus')}</button></div>${macroBars(s, t)}</div>`}
@@ -165,7 +167,7 @@ A.savecardio = f => { const m = Core.num(f.min), km = Core.num(f.km); if (!(m > 
 /* ---------- Plan anlegen und bearbeiten ---------- */
 A.newplan = () => {
   const rec = TEMPLATES.find(t => t.id === Core.recommendTemplate(prof()));
-  openSheet('Neuer Plan', `<div class="panel"><h3>Empfehlung: ${esc(rec.name)}</h3><p>${esc(rec.why)} Passt zu deinem Ziel „${Core.GOALS[prof().goal]}“ und ${prof().days} Tagen pro Woche.</p><button class="b" data-a="usetpl" data-id="${rec.id}">Diesen Plan nehmen</button></div>
+  openSheet('Neuer Plan', `<div class="panel"><h3>Empfehlung: ${esc(rec.name)}</h3><p class="s">Unverbindlich, kein ärztlicher Rat.</p><p>${esc(rec.why)} Passt zu deinem Ziel „${Core.GOALS[prof().goal]}“ und ${prof().days} Tagen pro Woche.</p><button class="b" data-a="usetpl" data-id="${rec.id}">Diesen Plan nehmen</button></div>
   <div class="pick"><button data-a="blankplan">Selbst zusammenstellen${ic('right')}</button><button data-a="pasteplan">Plan als Text einfügen${ic('right')}</button>${sample ? `<button data-a="aiplan">Wunsch beschreiben, Claude baut den Plan${ic('right')}</button>` : ''}</div>
   <section><h2>Weitere Vorlagen</h2><div class="list">${TEMPLATES.filter(t => t !== rec).map(t => `<button class="row" data-a="usetpl" data-id="${t.id}"><span class="g"><b>${t.name}</b><span class="s">${t.why}</span></span>${ic('right')}</button>`).join('')}</div></section>`);
 };
@@ -225,7 +227,7 @@ A.profile = () => {
   <div class="btns"><button class="b l" data-a="export">Daten sichern</button><label class="b l" style="cursor:pointer">Sicherung laden<input type="file" id="imp" accept=".json,application/json" data-i="import" hidden></label></div>
   ${Store.mode === 'demo' ? '<button class="b l" data-a="demooff">Beispieldaten beenden</button>' : '<button class="b l" data-a="demoon">Mit Beispieldaten ansehen</button>'}
   <button class="t" data-a="wipe1">${ic('trash')}Alle Einträge löschen</button><div id="wipe"></div><claude-share></claude-share></section>
-  <p class="s">Kalorien nach Mifflin-St Jeor, Maximalkraft nach Epley. Das sind Schätzungen und kein ärztlicher Rat. Sprich bei Beschwerden, Vorerkrankungen oder in der Schwangerschaft vorher mit deiner Ärztin oder deinem Arzt.</p><p class="s">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, CC BY 4.0, dazu eigene Richtwerte. Markenprodukte: Open Food Facts, ODbL. Bilder: Microsoft Fluent Emoji, MIT. <a href="lizenzen/" target="_blank" rel="noopener">Lizenzen</a></p>`);
+  <p class="s">Alle Pläne, Ziele und Hinweise in Tonnova sind unverbindliche Empfehlungen und kein ärztlicher Rat. Die App erkennt und behandelt keine Krankheiten. Kalorien nach Mifflin-St Jeor und Maximalkraft nach Epley sind Schätzungen. Sprich bei Beschwerden, Vorerkrankungen oder in der Schwangerschaft vorher mit deiner Ärztin oder deinem Arzt.</p><p class="s">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, CC BY 4.0, dazu eigene Richtwerte. Markenprodukte: Open Food Facts, ODbL. Bilder: Microsoft Fluent Emoji, MIT. <a href="lizenzen/" target="_blank" rel="noopener">Lizenzen</a></p>`);
 };
 const dietLine = () => { const o = D.main.diet; if (!o) return 'Noch nichts angegeben'; return esc([Meal.DIET[o.diet]?.[0], ...(o.al || []).map(a => 'ohne ' + Meal.ALLERGY[a][0]), ...(o.co || []).map(c => Meal.COND[c].n)].join(', ')); };
 A.look = (d, b) => { Look.set(d.v); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
