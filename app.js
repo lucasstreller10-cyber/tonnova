@@ -5,10 +5,10 @@ const A = {}; // Aktionen, aufgerufen über data-a
 const prof = () => D.main.profile, today = () => Core.today();
 const allEx = () => EXERCISES.concat(D.main.exercises?.list || []);
 const exBy = id => allEx().find(e => e.id === id);
-const allFoods = () => Store.all('foods').concat(FOODS), foodBy = id => D.foods[id] || FOODS.find(f => f.id === id) || FoodDB.byId(id);
+const allFoods = () => Store.all('foods').concat(FOODS), FOODM = new Map(FOODS.map(f => [f.id, f])), RECM = new Map(RECIPES.map(r => [r.id, r])), foodBy = id => D.foods[id] || FOODM.get(id) || FoodDB.byId(id);
 // Rezepte immer passend zu Ernährungsweise, Unverträglichkeiten und Krankheiten zeigen
-const fitted = new Map(), fitRec = r => { const o = dietE(); if (!r || (!D.main.diet && !o.also)) return r; const k = r.id + JSON.stringify([o.diet, o.al, o.co, o.no, o.also]); if (r.own || !fitted.has(k)) { if (fitted.size > 900) fitted.clear(); fitted.set(k, Meal.adapt(r, Meal.ban(o))); } return fitted.get(k); };
-const allRec = () => Store.all('recipes').concat(RECIPES).map(fitRec), recBy = id => fitRec(D.recipes[id] || RECIPES.find(r => r.id === id)), recSum = r => Core.recipeSum(r, foodBy);
+const fitted = new Map(), fitKey = () => { const o = dietE(); return !D.main.diet && !o.also ? '' : JSON.stringify([o.diet, o.al, o.co, o.no, o.also]); }, fitRec = (r, _, __, key = fitKey()) => { if (!r || !key) return r; const o = dietE(), k = r.id + key; if (r.own || !fitted.has(k)) { if (fitted.size > 9000) fitted.clear(); fitted.set(k, Meal.adapt(r, Meal.ban(o))); } return fitted.get(k); };
+const allRec = () => Store.all('recipes').concat(RECIPES).map((k => r => fitRec(r, 0, 0, k))(fitKey())), recBy = id => fitRec(D.recipes[id] || RECM.get(id)), sums = new WeakMap(), recSum = r => { if (r.own) return Core.recipeSum(r, foodBy); let s = sums.get(r); if (!s) sums.set(r, s = Core.recipeSum(r, foodBy)); return { ...s }; };
 const workouts = () => Store.all('workouts').sort((a, b) => b.start - a.start), strength = () => workouts().filter(w => w.ex);
 const plans = () => D.main.plans || { list: [], active: null }, plan = () => plans().list.find(p => p.id === plans().active) || plans().list[0] || null;
 const day = (d = S.date) => D.days[d] || {};

@@ -208,7 +208,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   const SPLIT = { 3: [.28, .38, .34, 0], 4: [.25, .33, .3, .12] }, STEP = .25, rq = v => Math.round(v / STEP) * STEP;
   function cost(items, L, ctx) {
     const s = {}; let c = 0; for (const { x, q } of items) ADD(s, x.n, q); const T = L.T;
-    c += Math.abs(s.k - T.kcal) / T.kcal * 130 + Math.max(0, Math.abs(s.k - T.kcal) / T.kcal - .06) * 600; c += Math.max(0, T.p - s.p) / T.p * 110; if (T.split) for (const m of ['p', 'c', 'f']) c += Math.abs(s[m] - T[m]) * (m === 'f' ? 9 : 4) / T.kcal * 240; c += Math.max(0, L.fib - s.fib) * .9 + Math.max(0, s.fib - Math.max(42, T.kcal * .018)) * 1.2; c += Math.max(0, s.salt - L.salt) * L.saltW;
+    c += Math.abs(s.k - T.kcal) / T.kcal * 130 + Math.max(0, Math.abs(s.k - T.kcal) / T.kcal - .06) * 600; c += Math.max(0, T.p - s.p) / T.p * 110; c += Math.max(0, .92 - s.p / T.p) * 700; if (T.split) for (const m of ['p', 'c', 'f']) c += Math.abs(s[m] - T[m]) * (m === 'f' ? 9 : 4) / T.kcal * 240; c += Math.max(0, L.fib - s.fib) * .9 + Math.max(0, s.fib - Math.max(42, T.kcal * .018)) * 1.2; c += Math.max(0, s.salt - L.salt) * L.saltW;
     c += Math.max(0, s.sat * 9 / s.k - L.sat) * 100 * L.satW; c += Math.max(0, 500 - s.veg) / 40; c += Math.max(0, s.egg - 135) / 4; c += Math.max(0, s.c * 4 / s.k - L.carb) * 250;
     // Auch ohne eigene Verteilung nah an Kohlenhydraten und Fett bleiben. Bei Diabetes gelten die Regeln oben
     if (!T.split && L.carb > 1) c += (Math.abs(s.c - T.c) * 4 + Math.max(0, s.f - T.f) * 9) / T.kcal * 170;
@@ -217,7 +217,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     const meats = items.filter(i => i.x.n.meat).length; if (meats) c += ctx.meat >= L.meatWeek ? 500 : ctx.meat >= 4 ? 7 : 0; if (meats > 1) c += L.hard ? 500 : 3; if (s.egg) c += ctx.egg * 3;
     for (const { x, q, slot } of items) {
       const u = ctx.used[x.id] || [], last = u.at(-1), left = slot === 1 && x.prep && last?.d === ctx.d - 1 && last.slot === 2 && u.length === 1;
-      c += left ? -3 : u.length * (slot === 3 ? 3 : 7) * (ctx.eco ? .55 : 1) + (last && ctx.d - last.d < 2 ? (ctx.eco ? 4 : 9) : 0); if (x.like) c -= 3; if (!x.s.includes(slot)) c += 4; if (q > 2) c += 5; if (q < .75 && slot !== 3) c += 4;
+      c += left ? -3 : u.length * (slot === 3 ? 3 : 7) * (ctx.eco ? .55 : 1) + (last && ctx.d - last.d < 2 ? (ctx.eco ? 4 : 9) : 0); if (x.like) c -= 3; const fam = x.r.fam; if (fam) { c += 1.2 + (ctx.fam?.[fam] || 0) * (ctx.eco ? 2 : slot === 3 || slot === 0 ? 3 : 5); } if (!x.s.includes(slot)) c += 4; if (q > 2) c += 5; if (slot === 0) c += Math.max(0, (x.r.min || 0) - 15) * .15; if (q < .75 && slot !== 3) c += 4;
       if (slot === 3 && x.n.c * q > L.carbSnack) c += 400; if (slot !== 3) c += Math.max(0, x.n.c * q - L.carbMeal) * .8;
     }
     const ids = items.map(i => i.x.id); if (new Set(ids).size < ids.length) c += 60; return c;
@@ -236,9 +236,9 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   function need(all, pers) { const g = {}; for (const day of all) for (const i of day) for (const y of i.x.r.ing) if (Array.isArray(y)) g[y[0]] = (g[y[0]] || 0) + y[1] * i.q * pers / (i.x.r.serv || 1); return g; }
   function rests(g, pk) { let eur = 0, lost = 0, pts = 0, stock = 0, kinds = 0; const l = []; for (const id in g) { const p = pk(id); if (!p) continue; const n = p.g ? Math.max(1, Math.ceil(g[id] / p.g - .05)) : 0, rest = p.g ? Math.max(0, n * p.g - g[id]) : 0, sp = p.w * rest * p.k / 1000; kinds++; if (p.w < .3) stock += rest * p.k / 1000; eur += (g[id] + (p.w >= .3 ? rest : 0)) * p.k / 1000; if (p.w && rest > p.g * .06) { lost += sp; pts += sp * 3 + p.w * Math.min(4, rest / 60); l.push({ id, rest: Math.round(rest), n, w: p.w, eur: rest * p.k / 1000 }); } } return { eur, lost, pts, stock, kinds, l }; }
   function thrift(all, Ls, cans, o, rnd) {
-    const pers = o.pers || 1, eco = o.eco, wk = a => { const ctx = { used: {}, meat: 0, egg: 0, d: 0, eco }; let c = 0; a.forEach((b, d) => { ctx.d = d; c += cost(b, Ls[d], ctx); if (b.some(i => i.x.n.meat)) ctx.meat++; if (b.some(i => i.x.n.egg)) ctx.egg++; for (const i of b) (ctx.used[i.x.id] ||= []).push({ d, slot: i.slot }); }); const r = rests(need(a, pers), o.pk); return { c: c + r.pts * 2.2 / Math.sqrt(pers) + r.eur / pers * (eco ? 9 : .35) + r.stock * (eco ? 2.2 : .3) + r.kinds * (eco ? 1.2 : .7), l: r.l }; };
+    const pers = o.pers || 1, eco = o.eco, wk = a => { const ctx = { used: {}, fam: {}, meat: 0, egg: 0, d: 0, eco }; let c = 0; a.forEach((b, d) => { ctx.d = d; c += cost(b, Ls[d], ctx); if (b.some(i => i.x.n.meat)) ctx.meat++; if (b.some(i => i.x.n.egg)) ctx.egg++; for (const i of b) { (ctx.used[i.x.id] ||= []).push({ d, slot: i.slot }); if (i.x.r.fam) ctx.fam[i.x.r.fam] = (ctx.fam[i.x.r.fam] || 0) + 1; } }); const r = rests(need(a, pers), o.pk); return { c: c + r.pts * 2.2 / Math.sqrt(pers) + r.eur / pers * (eco ? 9 : .35) + r.stock * (eco ? 2.2 : .3) + r.kinds * (eco ? 1.2 : .7), l: r.l }; };
     let cur = wk(all);
-    for (let t = 0; t < (eco ? 6000 : 2600); t++) {
+    for (let t = 0; t < (eco ? 7000 : 4500); t++) {
       const d = Math.floor(rnd() * all.length), old = all[d], b = old.map(i => ({ ...i })), j = Math.floor(rnd() * b.length), i = b[j], m = rnd();
       if (m < .3 && b.length > 1) { const k = (j + 1 + Math.floor(rnd() * (b.length - 1))) % b.length; i.q += STEP; b[k].q -= STEP; if (i.q > (i.slot === 3 ? 1.5 : 2.5) || b[k].q < .5) continue; }
       else { let L = cans[d][i.slot]; if (m < .75 && cur.l.length) { const z = cur.l[Math.floor(rnd() * cur.l.length)].id, f = L.filter(x => x.r.ing.some(y => y[0] === z)); if (f.length) L = f; } const x = L[Math.floor(rnd() * L.length)]; if (x.id === i.x.id) continue; const kc = i.x.n.k * i.q; i.x = x; i.q = Math.max(.5, Math.min(i.slot === 3 ? 1.5 : 2.5, rq(kc / x.n.k))); tune(b, Ls[d].T); }
@@ -252,7 +252,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     // Sparmodus: je Mahlzeit nur die günstigere Hälfte, bezogen auf Kalorien und Eiweiß
     if (o.eco && o.pk) { const c = new Map(P.map(x => [x, x.r.ing.reduce((a, y) => a + (Array.isArray(y) ? y[1] * (o.pk(y[0])?.k ?? 8) / 1000 : 0), 0) / (x.r.serv || 1) / (x.n.k + x.n.p * 8)])); by.forEach((l, i) => { if (l.length > 12) by[i] = [...l].sort((a, b) => c.get(a) - c.get(b)).slice(0, Math.max(12, Math.ceil(l.length * .5))); }); }
     const need = snack ? [0, 1, 2, 3] : [0, 1, 2], empty = need.filter(i => !by[i].length); if (empty.length) return { fail: empty, pool: by.map(x => x.length) };
-    const ctx = { used: {}, meat: 0, egg: 0, d: 0 }, days = [], all = [], Ls = [], cans = [], eco = !!o.eco;
+    const ctx = { used: {}, fam: {}, meat: 0, egg: 0, d: 0 }, days = [], all = [], Ls = [], cans = [], eco = !!o.eco;
     for (let d = 0; d < 7; d++) {
       ctx.d = d; if (week) T = Ts[d]; const L = limits(o, T), dsp = T.peri ? sp.map((v, i) => v * (T.peri.around.includes(i) ? 1.22 : .84)) : sp; let best = null, bc = 1e9;
       // Nur Gerichte, die mit einer essbaren Portion den Anteil am Tag schaffen
@@ -262,7 +262,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
         tune(items, T);
         const c = cost(items, L, ctx); if (c < bc) { bc = c; best = items; }
       }
-      if (best.some(i => i.x.n.meat)) ctx.meat++; if (best.some(i => i.x.n.egg)) ctx.egg++; for (const i of best) (ctx.used[i.x.id] ||= []).push({ d, slot: i.slot });
+      if (best.some(i => i.x.n.meat)) ctx.meat++; if (best.some(i => i.x.n.egg)) ctx.egg++; for (const i of best) { (ctx.used[i.x.id] ||= []).push({ d, slot: i.slot }); if (i.x.r.fam) ctx.fam[i.x.r.fam] = (ctx.fam[i.x.r.fam] || 0) + 1; }
       all.push(best); Ls.push(L); cans.push(can);
     }
     if (o.pk) thrift(all, Ls, cans, o, rnd);

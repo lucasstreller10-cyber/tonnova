@@ -57,7 +57,7 @@ function wizProf() {
 }
 const styOkQuiet = k => !['abnehmen', 'bodybuilding'].includes(k);
 const blankPl = p => ({ id: 'p0', week: p.wd.length, days: Array.from({ length: p.wd.length }, (_, i) => ({ id: 'd' + i, name: 'Training', ex: [] })) });
-function wizPlan(p) { const v = WZ.v; if (WZ.m.train === 'selbst') return null; const sig = JSON.stringify([p.style, p.days, p.eq, v.tmin, v.lvl, v.cardio, v.mob, p.wd]); if (WZ.sig !== sig) { WZ.sig = sig; WZ.pl = placed({ ...Train.plan({ ...p, min: +v.tmin || 60, lvl: +v.lvl || 2, cardio: +v.cardio || 0, mob: v.mob || '', sport: STYLES[p.style]?.sport || 'Laufen', seed: WZ.seed || 0 }), from: today() }, p.wd); } return WZ.pl; }
+function wizPlan(p) { const v = WZ.v; if (WZ.m.train === 'selbst') return null; const sig = JSON.stringify([p.style, p.days, p.eq, v.tmin, v.lvl, v.cardio, v.mob, p.wd, v.split]); if (WZ.sig !== sig) { WZ.sig = sig; WZ.pl = placed({ ...Train.plan({ ...p, min: +v.tmin || 60, lvl: +v.lvl || 2, cardio: +v.cardio || 0, mob: v.mob || '', split: v.split || 'auto', sport: STYLES[p.style]?.sport || 'Laufen', seed: WZ.seed || 0 }), from: today() }, p.wd); } return WZ.pl; }
 function wizMeals() { const r = wizProf(); if (typeof r === 'string') return null; const pl = wizPlan(r.p) || blankPl(r.p), o = dietOf(WZ.v), t = Core.goal(r.p), sig = JSON.stringify([o, t, pl.id, r.p.wd, r.p.times]); if (WZ.msig !== sig || !WZ.mp) { WZ.mp = makePlan(o, t, r.p, pl); WZ.msig = sig; } return WZ.mp; }
 // Gemeinsam: Übungen tauschen
 function wizTrain() {

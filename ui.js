@@ -55,12 +55,12 @@ function kcalRing(eaten, goal) {
 }
 
 // Rezeptbild: eigenes Foto, fertiges Bild oder ein Teller mit den Hauptzutaten
-const RECPIC = new Set(RECIPES.map(r => r.id));
+const RECPIC = new Map(RECIPES.map(r => [r.id, r.pic || r.id]));
 const recPhoto = r => D.main['foto-' + r.id]?.d;
 function dishPic(r, big) {
   const ph = recPhoto(r), cls = `dish ${big ? 'gross' : ''} ${ph ? 'ph' : ''}`;
   if (ph) return `<div class="${cls}"><img src="${ph}" alt=""></div>`;
-  if (RECPIC.has(r.id)) return `<div class="${cls}"><img src="img/r-${r.id}.webp" width="400" height="400" alt="" loading="lazy" decoding="async"></div>`;
+  if (RECPIC.has(r.id)) return `<div class="${cls}"><img src="img/r-${RECPIC.get(r.id)}.webp" width="400" height="400" alt="" loading="lazy" decoding="async"></div>`;
   const k = []; for (const i of [...r.ing].sort((a, b) => (b.g || b[1] || 0) - (a.g || a[1] || 0))) { const n = Array.isArray(i) ? foodBy(i[0])?.n : i.n, p = n && FOODIMG(n); if (p && !['salz', 'oel', 'wasser', 'teller'].includes(p) && !k.includes(p)) k.push(p); if (k.length > 3) break; }
   const at = [[[50, 50]], [[35, 42], [65, 58]], [[34, 38], [67, 42], [50, 69]], [[34, 34], [67, 36], [35, 67], [67, 66]]][Math.max(0, k.length - 1)];
   return `<div class="${cls}"><div class="own" ${big ? 'style="width:auto;height:88%"' : ''}>${k.map((p, i) => `<img src="img/${p}.webp" style="left:${at[i][0]}%;top:${at[i][1]}%" alt="">`).join('')}</div></div>`;
