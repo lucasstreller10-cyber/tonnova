@@ -9,7 +9,7 @@ https://lucasstreller10-cyber.github.io/tonnova/ im Handy-Browser öffnen, die A
 - **iPhone (Safari):** Teilen > „Zum Home-Bildschirm“
 - **Android (Chrome):** „Tonnova installieren“ antippen
 
-Danach läuft sie auch ohne Internet. Alle Einträge bleiben auf dem Gerät. Im Profil lassen sie sich als Datei sichern und wieder laden.
+Danach läuft sie auch ohne Internet. Ohne Konto bleiben alle Einträge auf dem Gerät, mit Konto werden sie abgeglichen. Im Profil lassen sie sich als Datei sichern und wieder laden.
 
 ## Quellen
 
