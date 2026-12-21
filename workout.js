@@ -12,7 +12,7 @@ function startWorkout(d) {
   W = { id: 'w' + now, start: now, date: today(), name: d.name, planId: d.id ? plan()?.id : null, dayId: d.id || null, ex: [] };
   W.ex = d.ex.map(makeEx); open = 0; saveW(); closeSheet(); showW(); if (!W.ex.length) A.wadd();
 }
-A.startday = d => startWorkout(plan().days.find(x => x.id === d.d));
+A.startday = d => { const x = plan().days.find(x => x.id === d.d); if (D.main.active) return A.resume(); x.kind ? startFlow(x) : x.warm ? startFlow({ kind: 'mob', name: 'Aufwärmen', routine: Train.warmFor(x), min: x.warm }, x) : startWorkout(x); };
 A.startfree = () => startWorkout({ name: 'Freies Training', ex: [] });
 A.againw = d => { const w = D.workouts[d.id]; startWorkout({ name: w.name, ex: w.ex.map(e => ({ id: e.id, sets: e.sets.filter(Core.isWork).length || 3, lo: e.lo || 8, hi: e.hi || 12, rest: e.rest || 90 })) }); };
 A.editw = d => { if (D.main.active) return toast('Beende zuerst das laufende Training.'); W = clone(D.workouts[d.id]); W.edit = true; W.ex.forEach(e => { e.lo ||= 8; e.hi ||= 12; e.rest ||= 90; }); open = 0; closeSheet(); showW(); };
@@ -101,7 +101,7 @@ A.wsave = () => {
   Store.put('workouts', w.id, w, 0); if (!ed) Store.put('main', 'active', null, 0); hideW(); S.tab = ed ? 'training' : 'heute'; render();
   if (ed) { closeSheet(); return toast('Training aktualisiert'); }
   const pr = Core.records(strength(), w); if (pr.length) window.TonnovaNative?.success(); const n = weekCount(), v = Core.volume(w);
-  openSheet('Geschafft!', `<div style="display:flex;align-items:center;gap:18px"><img class="fi" src="img/${pr.length ? 'pokal' : 'konfetti'}.webp" width="84" height="84" alt=""><p>${n >= prof().days ? 'Wochenziel erreicht. Stark!' : `Noch ${prof().days - n} bis zu deinem Wochenziel.`}</p></div><div class="stats"><div><b>${Math.max(1, Math.round((w.end - w.start) / 6e4))}</b><small>Minuten</small></div><div><b>${Core.setCount(w)}</b><small>Sätze</small></div>${v ? `<div><b>${nf(v, 0)}</b><small>kg bewegt</small></div>` : ''}<div><b>${n}/${prof().days}</b><small>diese Woche</small></div></div>
+  openSheet('Geschafft!', `<div style="display:flex;align-items:center;gap:18px"><img class="fi" src="img/${pr.length ? 'pokal' : 'konfetti'}.webp" width="84" height="84" alt=""><p>${n >= weekGoal() ? 'Wochenziel erreicht. Stark!' : `Noch ${weekGoal() - n} bis zu deinem Wochenziel.`}</p></div><div class="stats"><div><b>${Math.max(1, Math.round((w.end - w.start) / 6e4))}</b><small>Minuten</small></div><div><b>${Core.setCount(w)}</b><small>Sätze</small></div>${v ? `<div><b>${nf(v, 0)}</b><small>kg bewegt</small></div>` : ''}<div><b>${n}/${weekGoal()}</b><small>diese Woche</small></div></div>
   ${pr.length ? `<section><h2>${pr.length === 1 ? 'Ein neuer Bestwert' : `${pr.length} neue Bestwerte`}</h2><div class="list">${pr.map(r => `<div class="row"><div class="g"><b>${exLine(r)}</b><span class="s">${r.e1 ? `Geschätztes Maximum ${nf(r.e1)} kg, vorher ${nf(r.before)} kg` : `${r.reps} Wiederholungen, vorher ${r.before}`}</span></div><span class="r">${r.best.w ? `${nf(r.best.w)} × ` : ''}${r.best.r}</span></div>`).join('')}</div></section>` : ''}
   <label>Notiz<textarea id="wn" data-i="wnote" data-id="${w.id}" placeholder="Wie lief es?" style="min-height:80px"></textarea></label><button class="b w" data-a="sheetclose">Fertig</button>`);
 };

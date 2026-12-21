@@ -183,12 +183,12 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   const ADD = (a, n, q) => { for (const k in n) a[k] = (a[k] || 0) + n[k] * q; return a; };
   function limits(o, T) {
     const c = new Set(o.co || []), fine = c.has('hbd') || c.has('ldl') || c.has('leber') || c.has('dm2');
-    return { fib: fine ? 32 : 30, salt: c.has('hbd') ? 5.6 : 7, saltW: c.has('hbd') ? 60 : 3, satW: c.has('ldl') || c.has('leber') ? 14 : 1.5, sat: .095, meatWeek: c.has('gicht') ? 3 : 7, hard: c.has('gicht'), carbSnack: c.has('dm2') ? 20 : 999, carb: c.has('dm2') ? .45 : 9, carbMeal: c.has('dm2') ? Math.max(60, T.kcal * .45 / 4 * .34) : 999, T };
+    return { fib: fine ? 32 : 30, salt: c.has('hbd') ? 5.6 : 7, saltW: c.has('hbd') ? 60 : 3, satW: c.has('ldl') || c.has('leber') ? 14 : 1.5, sat: T.split && T.f * 9 > T.kcal * .4 && !fine ? .14 : .095, meatWeek: c.has('gicht') ? 3 : 7, hard: c.has('gicht'), carbSnack: c.has('dm2') ? 20 : 999, carb: c.has('dm2') ? .45 : 9, carbMeal: c.has('dm2') ? Math.max(60, T.kcal * .45 / 4 * .34) : 999, T };
   }
   const SPLIT = { 3: [.28, .38, .34, 0], 4: [.25, .33, .3, .12] }, STEP = .25, rq = v => Math.round(v / STEP) * STEP;
   function cost(items, L, ctx) {
     const s = {}; let c = 0; for (const { x, q } of items) ADD(s, x.n, q); const T = L.T;
-    c += Math.abs(s.k - T.kcal) / T.kcal * 130; c += Math.max(0, T.p - s.p) / T.p * 110; c += Math.max(0, L.fib - s.fib) * .9 + Math.max(0, s.fib - Math.max(42, T.kcal * .018)) * 1.2; c += Math.max(0, s.salt - L.salt) * L.saltW;
+    c += Math.abs(s.k - T.kcal) / T.kcal * 130; c += Math.max(0, T.p - s.p) / T.p * 110; if (T.split) for (const m of ['p', 'c', 'f']) c += Math.abs(s[m] - T[m]) * (m === 'f' ? 9 : 4) / T.kcal * 240; c += Math.max(0, L.fib - s.fib) * .9 + Math.max(0, s.fib - Math.max(42, T.kcal * .018)) * 1.2; c += Math.max(0, s.salt - L.salt) * L.saltW;
     c += Math.max(0, s.sat * 9 / s.k - L.sat) * 100 * L.satW; c += Math.max(0, 500 - s.veg) / 40; c += Math.max(0, s.egg - 135) / 4; c += Math.max(0, s.c * 4 / s.k - L.carb) * 250;
     const meats = items.filter(i => i.x.n.meat).length; if (meats) c += ctx.meat >= L.meatWeek ? 500 : ctx.meat >= 4 ? 7 : 0; if (meats > 1) c += L.hard ? 500 : 3; if (s.egg) c += ctx.egg * 3;
     for (const { x, q, slot } of items) {
@@ -235,10 +235,13 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   const daySum = (day, recBy, foodBy) => day.flat().reduce((a, i) => { const n = itemSum(i, recBy, foodBy); return n ? ADD(a, n, 1) : a; }, { k: 0, p: 0, c: 0, f: 0, fib: 0, sat: 0, salt: 0, veg: 0, meat: 0 });
 
   const AISLE = [['o', 'Obst und Gemüse'], ['b', 'Brot'], ['f', 'Fleisch und Fisch'], ['k', 'Kühlregal'], ['t', 'Tiefkühl'], ['v', 'Vorrat'], ['', 'Sonstiges']];
+  // Anteil einer Mahlzeit am Tagesziel und die dazu passende Portion eines Rezepts
+  const share = (o, slot) => SPLIT[o?.snack === false ? 3 : 4][slot] || .12;
+  const fitQ = (o, T, r, kcal, slot) => { const s = slots(r), sl = s.includes(slot) ? slot : s[0]; return kcal > 0 ? Math.max(.5, Math.min(2.5, rq(T.kcal * share(o, sl) / kcal))) : 1; };
   // Einkaufsliste: gleiche Zutaten zusammenzählen
   function shop(plan, ds, pers, { recBy }) {
     const t = {}; for (const d of ds) for (const i of plan.days[d].flat()) { if (i.r) { const r = recBy(i.r); if (!r) continue; for (const x of r.ing) { const id = Array.isArray(x) ? x[0] : '=' + x.n, g = (Array.isArray(x) ? x[1] : x.g || 0) * i.q / (r.serv || 1) * pers; t[id] = (t[id] || 0) + g; } } else t[i.f] = (t[i.f] || 0) + i.g * pers; }
     const ord = Object.fromEntries(AISLE.map(([k], i) => [k, i])); return Object.entries(t).map(([id, g]) => ({ id: id[0] === '=' ? null : id, n: id[0] === '=' ? id.slice(1) : null, g: Math.ceil(g / 5) * 5, cat: ING[id]?.cat || '' })).sort((a, b) => ord[a.cat] - ord[b.cat]);
   }
-  return { ING, SWAP, DIET, ALLERGY, COND, CARE, AISLE, FLAGN, ban, adapt, nutri, pool, slots, generate, rescale, alternatives, itemSum, daySum, shop, limits };
+  return { ING, SWAP, DIET, ALLERGY, COND, CARE, AISLE, FLAGN, ban, adapt, nutri, pool, slots, generate, rescale, alternatives, itemSum, daySum, shop, limits, fitQ };
 })();

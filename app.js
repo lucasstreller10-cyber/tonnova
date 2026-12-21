@@ -13,8 +13,8 @@ const workouts = () => Store.all('workouts').sort((a, b) => b.start - a.start), 
 const plans = () => D.main.plans || { list: [], active: null }, plan = () => plans().list.find(p => p.id === plans().active) || plans().list[0] || null;
 const day = (d = S.date) => D.days[d] || {};
 const setDay = (d, patch) => Store.put('days', d, { ...clone(day(d)), ...patch });
-const goalT = () => { const p = prof(), t = Core.targets(p); return p.own ? { ...t, ...p.own } : t; };
-const weekCount = () => { const w = Core.weekStart(today()); return workouts().filter(x => x.date >= w).length; };
+const goalT = () => Core.goal(prof()), weekGoal = () => plan()?.week || prof().days;
+const weekCount = () => { const w = Core.weekStart(today()); return workouts().filter(x => x.date >= w && (!x.mob || x.dayId)).length; };
 const lastKg = () => { const k = Object.keys(D.days).filter(k => D.days[k].kg).sort().at(-1); return k ? D.days[k].kg : prof()?.kg; };
 let sample = null, downloads = null, booted = false;
 
@@ -49,19 +49,24 @@ document.addEventListener('input', e => { const f = I[e.target.dataset?.i]; if (
 document.addEventListener('submit', e => { e.preventDefault(); const f = A[e.target.dataset.s]; if (f) f(Object.fromEntries(new FormData(e.target)), e.target); });
 
 /* ---------- Heute ---------- */
-const minutes = d => Math.round(d.ex.reduce((a, e) => a + e.sets * (40 + e.rest), 0) / 300) * 5;
+const minutes = d => d.kind ? Math.round(Train.length(Train.blocks(d, doneOf(d))) / 60) : liftMin(d) + (d.warm || 0);
+const doneOf = d => workouts().filter(x => x.dayId === d.id && x.planId === plan()?.id).length;
+const dayLine = d => d.kind === 'cardio' ? `${Train.CMODE[d.mode][0]}, ${minutes(d)} Minuten` : d.kind ? `${Train.ROUT[d.routine]?.[0] || 'Mobility'}, ${minutes(d)} Minuten` : `${d.ex.length} Übungen, etwa ${minutes(d)} Minuten`;
+const dayMark = d => `<span class="mark">${d?.kind === 'mob' ? ic('flex') : `<img class="fi" src="img/${d?.kind ? 'laufschuh' : 'dumbbell'}.webp" width="50" height="50" alt="">`}</span>`;
+const nextLift = pl => { const n = Core.nextDay(pl, workouts()); if (!n?.kind) return n; const i = pl.days.findIndex(d => d.id === n.id); return [...pl.days.slice(i), ...pl.days.slice(0, i)].find(d => !d.kind) || null; };
+const liftMin = d => Math.round(d.ex.reduce((a, e) => a + e.sets * (40 + e.rest), 0) / 300) * 5;
 const weekDots = () => { const s = Core.weekStart(today()), did = new Set(workouts().map(w => w.date)); return [...'MDMDFSS'].map((l, i) => { const d = Core.addDays(s, i); return `<span class="${did.has(d) ? 'a' : ''} ${d === today() ? 'h' : ''}"><i>${did.has(d) ? ic('check') : ''}</i>${l}</span>`; }).join(''); };
 const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'; };
 V.heute = () => {
   const p = prof(), pl = plan(), next = Core.nextDay(pl, workouts()), act = D.main.active, n = weekCount(), did = workouts().filter(w => w.date === today()), d = day(today()), t = goalT(), s = Core.sum(d.food || []);
   const tips = Core.advice({ profile: p, workouts: strength(), days: D.days, plan: pl, byId: exBy, target: t }).filter(x => !(d.hide || []).includes(x.id) && !(p.quiet && ['fast', 'slow', 'bulk', 'protein'].includes(x.id))).slice(0, 2);
   const title = act ? esc(act.name) : did.length ? `${esc(did[0].name)} geschafft` : next ? esc(next.name) : 'Freies Training';
-  const sub = act ? 'Dein Training läuft' : did.length ? (next ? `Als Nächstes: ${esc(next.name)}` : 'Jetzt ist Erholung dran.') : next ? `${next.ex.length} Übungen, etwa ${minutes(next)} Minuten` : 'Leg einen Plan an oder trainiere einfach los.';
-  const disc = dayDisc([{ p: n / p.days, label: 'Training', value: `${n} von ${p.days}`, note: 'diese Woche', a: 'tab', v: 'training' }, p.quiet ? { p: (d.sleep || 0) / (p.sleepGoal || 480), label: 'Schlaf', value: d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen', em: !d.sleep, a: 'health' } : { p: s.k / t.kcal, label: 'Essen', value: nf(s.k, 0), note: `von ${nf(t.kcal, 0)} kcal`, a: 'tab', v: 'essen' },
+  const sub = act ? 'Dein Training läuft' : did.length ? (next ? `Als Nächstes: ${esc(next.name)}` : 'Jetzt ist Erholung dran.') : next ? dayLine(next) : 'Leg einen Plan an oder trainiere einfach los.';
+  const disc = dayDisc([{ p: n / weekGoal(), label: 'Training', value: `${n} von ${weekGoal()}`, note: 'diese Woche', a: 'tab', v: 'training' }, p.quiet ? { p: (d.sleep || 0) / (p.sleepGoal || 480), label: 'Schlaf', value: d.sleep ? Core.fmtMin(d.sleep) : 'Eintragen', em: !d.sleep, a: 'health' } : { p: s.k / t.kcal, label: 'Essen', value: nf(s.k, 0), note: `von ${nf(t.kcal, 0)} kcal`, a: 'tab', v: 'essen' },
     { p: (d.steps || 0) / (p.stepGoal || 8000), label: 'Schritte', value: d.steps != null ? nf(d.steps, 0) : 'Eintragen', em: d.steps == null, note: d.steps != null ? `von ${nf(p.stepGoal || 8000, 0)}` : '', a: 'health' }], S.barSeen === today() + n + s.k);
   return `<header class="field hero"><div class="wrap"><div class="top"><div><p class="s">${dLong(today())}</p><h1>${hello()}</h1></div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>${disc}</div></header>
-  <main class="wrap" style="padding-top:4px"><div class="next"><div class="hd"><div><p class="s">${act || did.length ? 'Heute' : 'Als Nächstes'}</p><h2>${title}</h2><p class="s">${sub}</p></div><span class="mark"><img class="fi" src="img/dumbbell.webp" width="50" height="50" alt=""></span></div>
-  <div class="week" role="img" aria-label="${n} von ${p.days} Trainings diese Woche">${weekDots()}</div>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div>
+  <main class="wrap" style="padding-top:4px"><div class="next"><div class="hd"><div><p class="s">${act || did.length ? 'Heute' : 'Als Nächstes'}</p><h2>${title}</h2><p class="s">${sub}</p></div>${dayMark(act || did.length ? null : next)}</div>
+  <div class="week" role="img" aria-label="${n} von ${weekGoal()} Trainings diese Woche">${weekDots()}</div>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : 'Training starten'}</button>`}</div>
   ${tips.length ? `<section><h2>Empfehlungen für heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
   ${p.quiet ? '' : todayPlan()}
   <section><div class="hd"><h2>Dein Tag</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="bento">
@@ -76,11 +81,11 @@ const tipBox = x => `<div class="tip"><div class="hd"><h3>${esc(x.t)}</h3><butto
 const water = d => `<div class="panel water"><img class="fi" src="img/wasser.webp" width="44" height="44" alt=""><div class="g"><b>${nf((day(d).water || 0) / 1000, 2)} l</b> <small>von 2,5 l Wasser</small>${track(day(d).water || 0, 2500, 'acc')}</div><button class="rnd" data-a="water" data-date="${d}" data-n="-250" aria-label="250 ml weniger">${ic('minus')}</button><button class="rnd" data-a="water" data-date="${d}" data-n="250" aria-label="250 ml mehr">${ic('plus')}</button></div>`;
 A.water = d => { setDay(d.date, { water: Math.max(0, (day(d.date).water || 0) + +d.n) }); render(1); };
 A.hidetip = d => { const old = day(today()).hide || []; setDay(today(), { hide: [...old, d.id] }); render(1); toast('Hinweis für heute ausgeblendet', () => { setDay(today(), { hide: old }); render(1); }); };
-A.tip_startlight = () => { const n = Core.nextDay(plan(), workouts()); if (!n) return A.startfree(); startWorkout({ ...clone(n), ex: n.ex.map(e => ({ ...e, sets: Math.max(1, e.sets - 1) })) }); };
+A.tip_startlight = () => { const n = nextLift(plan()); if (!n) return A.startfree(); startWorkout({ ...clone(n), ex: n.ex.map(e => ({ ...e, sets: Math.max(1, e.sets - 1) })) }); };
 A.tip_kcal = d => { const t = goalT(), k = t.kcal + +d.d, old = prof().own; saveProfile({ own: { kcal: k, p: t.p, f: t.f, c: Math.max(50, Math.round((k - t.p * 4 - t.f * 9) / 20) * 5) } }); setDay(today(), { hide: [...(day(today()).hide || []), 'fast', 'slow', 'bulk'] }); render(1); toast(`Neues Ziel: ${nf(k, 0)} kcal am Tag`, () => { saveProfile({ own: old || null }); render(1); }); };
 A.tip_proteinrecipes = () => { S.tab = 'rezepte'; S.rec = 'rezepte'; S.rtag = 'Eiweißreich'; render(); };
 A.tip_exercise = d => A.exinfo({ id: d.x });
-A.tip_addmuscle = d => pickExercise(e => { const ps = clone(plans()), pl = ps.list.find(p => p.id === plan().id), nx = Core.nextDay(pl, workouts()), dd = pl.days.find(x => x.id === nx.id); dd.ex.push({ id: e.id, sets: 3, lo: 8, hi: 12, rest: 90 }); Store.put('main', 'plans', ps); closeSheet(); render(1); toast(`${e.name} ist jetzt in „${dd.name}“`); }, d.m);
+A.tip_addmuscle = d => pickExercise(e => { const ps = clone(plans()), pl = ps.list.find(p => p.id === plan().id), nx = nextLift(pl), dd = pl.days.find(x => x.id === nx?.id); if (!dd) return toast('In deinem Plan ist kein Krafttag.'); dd.ex.push({ id: e.id, sets: 3, lo: 8, hi: 12, rest: 90 }); Store.put('main', 'plans', ps); closeSheet(); render(1); toast(`${e.name} ist jetzt in „${dd.name}“`); }, d.m);
 const saveProfile = patch => Store.put('main', 'profile', { ...clone(prof()), ...patch });
 
 /* ---------- Schlaf, Schritte, Gewicht ---------- */
@@ -107,19 +112,19 @@ A.saveweigh = f => {
 };
 
 /* ---------- Training ---------- */
-V.training = () => head('Training', '', seg('train', [['plan', 'Plan'], ['uebungen', 'Übungen'], ['verlauf', 'Verlauf']])) + `<main class="wrap">${{ plan: vPlan, uebungen: vEx, verlauf: vHist }[S.train]()}</main>`;
+V.training = () => head('Training', '', seg('train', [['plan', 'Plan'], ['cardio', 'Cardio'], ['mob', 'Mobility'], ['uebungen', 'Übungen'], ['verlauf', 'Verlauf']])) + `<main class="wrap">${{ plan: vPlan, cardio: vCardio, mob: vMob, uebungen: vEx, verlauf: vHist }[S.train]()}</main>`;
 const exLine = e => { const x = exBy(e.id); return `${esc(x?.name || 'Gelöschte Übung')}`; };
 function vPlan() {
   const p = plan(), nx = Core.nextDay(p, workouts());
   if (!p) return `<div class="empty"><h2>Noch kein Plan</h2><p>Lass dir einen Plan empfehlen oder trag deinen eigenen ein.</p><button class="b" data-a="newplan">Plan anlegen</button><button class="t" data-a="startfree">Ohne Plan trainieren</button></div>`;
   const rest = p.days.filter(d => d.id !== nx?.id);
-  return `${nx ? `<div class="feat"><div class="hd"><div><p class="s">Als Nächstes</p><h2>${esc(nx.name)}</h2><p class="s">${nx.ex.length} Übungen, etwa ${minutes(nx)} Minuten</p></div><span class="mark"><img class="fi" src="img/dumbbell.webp" width="50" height="50" alt=""></span></div><div class="list">${nx.ex.slice(0, 4).map(e => `<button class="row" data-a="exinfo" data-id="${e.id}"><span class="g">${exLine(e)}</span><span class="s n">${e.sets} × ${e.lo === e.hi ? e.lo : `${e.lo}–${e.hi}`}</span></button>`).join('')}</div>${nx.ex.length > 4 ? `<button class="t" style="margin:-10px 0" data-a="dayinfo" data-d="${nx.id}">${nx.ex.length - 4} weitere Übungen</button>` : ''}<button class="b go w" data-a="startday" data-d="${nx.id}">Training starten</button></div>` : ''}
+  return `${nx ? `<div class="feat"><div class="hd"><div><p class="s">Als Nächstes</p><h2>${esc(nx.name)}</h2><p class="s">${dayLine(nx)}</p></div>${dayMark(nx)}</div>${nx.kind ? `<p>${nx.kind === 'cardio' ? Train.CMODE[nx.mode][2] : Train.ROUT[nx.routine]?.[1] || ''}</p>` : ''}<div class="list" ${nx.kind ? 'hidden' : ''}>${nx.ex.slice(0, 4).map(e => `<button class="row" data-a="exinfo" data-id="${e.id}"><span class="g">${exLine(e)}</span><span class="s n">${e.sets} × ${e.lo === e.hi ? e.lo : `${e.lo}–${e.hi}`}</span></button>`).join('')}</div>${nx.ex.length > 4 ? `<button class="t" style="margin:-10px 0" data-a="dayinfo" data-d="${nx.id}">${nx.ex.length - 4} weitere Übungen</button>` : ''}<button class="b go w" data-a="startday" data-d="${nx.id}">${nx.kind ? 'Einheit starten' : 'Training starten'}</button></div>` : ''}
   <section><div class="hd"><h2>${esc(p.name)}</h2><button class="t" data-a="editplan" data-id="${p.id}">Bearbeiten</button></div>
-  ${rest.length ? `<div class="list">${rest.map(d => `<div class="row"><button class="g" data-a="dayinfo" data-d="${d.id}"><b>${esc(d.name)}</b><span class="s clip">${d.ex.map(exLine).join(', ')}</span></button><button class="rnd play" data-a="startday" data-d="${d.id}" aria-label="${esc(d.name)} starten">${ic('play')}</button></div>`).join('')}</div>` : ''}</section>
-  <div class="btns"><button class="b l" data-a="startfree">Freies Training</button><button class="b l" data-a="cardio">Ausdauer eintragen</button><button class="b l" data-a="newplan">${ic('plus')}Neuer Plan</button></div>
+  ${rest.length ? `<div class="list">${rest.map(d => `<div class="row"><button class="g" data-a="dayinfo" data-d="${d.id}"><b>${esc(d.name)}</b><span class="s clip">${d.kind ? dayLine(d) : d.ex.map(exLine).join(', ')}</span></button><button class="rnd play" data-a="startday" data-d="${d.id}" aria-label="${esc(d.name)} starten">${ic('play')}</button></div>`).join('')}</div>` : ''}</section>
+  <div class="btns"><button class="b l" data-a="startfree">Freies Training</button><button class="b l" data-a="newplan">${ic('plus')}Neuer Plan</button></div>
   ${plans().list.length > 1 ? `<section><h2>Deine anderen Pläne</h2><div class="list">${plans().list.filter(x => x.id !== p.id).map(x => `<div class="row"><div class="g"><b>${esc(x.name)}</b><span class="s">${x.days.length} Trainingstage</span></div><button class="t" data-a="useplan" data-id="${x.id}">Verwenden</button><button class="icb" data-a="delplan" data-id="${x.id}" aria-label="${esc(x.name)} löschen">${ic('trash')}</button></div>`).join('')}</div></section>` : ''}`;
 }
-A.dayinfo = d => { const x = plan().days.find(y => y.id === d.d); openSheet(x.name, `<p class="s">${x.ex.length} Übungen, etwa ${minutes(x)} Minuten</p><div class="list">${x.ex.map(e => `<button class="row" data-a="exinfo" data-id="${e.id}"><span class="g"><b>${exLine(e)}</b><span class="s">${e.sets} × ${e.lo === e.hi ? e.lo : `${e.lo} bis ${e.hi}`} Wdh., ${e.rest} s Pause</span></span>${ic('right')}</button>`).join('')}</div><button class="b w" data-a="startday" data-d="${x.id}">Training starten</button>`); };
+A.dayinfo = d => { const x = plan().days.find(y => y.id === d.d); if (x.kind) return flowInfo(x); openSheet(x.name, `<p class="s">${dayLine(x)}${x.warm ? `, davon ${x.warm} zum Aufwärmen` : ''}</p><div class="list">${x.ex.map(e => `<button class="row" data-a="exinfo" data-id="${e.id}"><span class="g"><b>${exLine(e)}</b><span class="s">${e.sets} × ${e.lo === e.hi ? e.lo : `${e.lo} bis ${e.hi}`} Wdh., ${e.rest} s Pause</span></span>${ic('right')}</button>`).join('')}</div><button class="b w" data-a="startday" data-d="${x.id}">Training starten</button>`); };
 A.useplan = d => { Store.put('main', 'plans', { ...clone(plans()), active: d.id }); render(); toast('Plan gewechselt'); };
 A.delplan = d => { const old = clone(plans()); Store.put('main', 'plans', { ...old, list: old.list.filter(p => p.id !== d.id) }); render(1); toast('Plan gelöscht', () => { Store.put('main', 'plans', old); render(1); }); };
 
@@ -167,9 +172,9 @@ A.savecardio = f => { const m = Core.num(f.min), km = Core.num(f.km); if (!(m > 
 /* ---------- Plan anlegen und bearbeiten ---------- */
 A.newplan = () => {
   const rec = TEMPLATES.find(t => t.id === Core.recommendTemplate(prof()));
-  openSheet('Neuer Plan', `<div class="panel"><h3>Empfehlung: ${esc(rec.name)}</h3><p class="s">Unverbindlich, kein ärztlicher Rat.</p><p>${esc(rec.why)} Passt zu deinem Ziel „${Core.GOALS[prof().goal]}“ und ${prof().days} Tagen pro Woche.</p><button class="b" data-a="usetpl" data-id="${rec.id}">Diesen Plan nehmen</button></div>
-  <div class="pick"><button data-a="blankplan">Selbst zusammenstellen${ic('right')}</button><button data-a="pasteplan">Plan als Text einfügen${ic('right')}</button>${sample ? `<button data-a="aiplan">Wunsch beschreiben, Claude baut den Plan${ic('right')}</button>` : ''}</div>
-  <section><h2>Weitere Vorlagen</h2><div class="list">${TEMPLATES.filter(t => t !== rec).map(t => `<button class="row" data-a="usetpl" data-id="${t.id}"><span class="g"><b>${t.name}</b><span class="s">${t.why}</span></span>${ic('right')}</button>`).join('')}</div></section>`);
+  openSheet('Neuer Plan', `<div class="panel" hidden><h3>Empfehlung: ${esc(rec.name)}</h3><p class="s">Unverbindlich, kein ärztlicher Rat.</p><p>${esc(rec.why)} Passt zu deinem Ziel „${Core.GOALS[prof().goal]}“ und ${prof().days} Tagen pro Woche.</p><button class="b" data-a="usetpl" data-id="${rec.id}">Diesen Plan nehmen</button></div>
+  <button class="b w" data-a="gen">Plan nach deinen Vorgaben erstellen</button><div class="pick"><button data-a="blankplan">Selbst zusammenstellen${ic('right')}</button><button data-a="pasteplan">Plan als Text einfügen${ic('right')}</button>${sample ? `<button data-a="aiplan">Wunsch beschreiben, Claude baut den Plan${ic('right')}</button>` : ''}</div>
+  <section><h2>Fertige Vorlagen</h2><div class="list">${[rec, ...TEMPLATES.filter(t => t !== rec)].map(t => `<button class="row" data-a="usetpl" data-id="${t.id}"><span class="g"><b>${t.name}</b><span class="s">${t.why}</span></span>${ic('right')}</button>`).join('')}</div></section>`);
 };
 let draft = null;
 A.usetpl = d => editPlan(Core.buildPlan(d.id, prof().goal));
@@ -184,16 +189,16 @@ function toPlan(days, name) {
 const guessMuscle = n => { n = Core.norm(n); return [['bein|squat|knie|quad', 'quad'], ['curl|biz', 'bizeps'], ['triz|dip', 'trizeps'], ['brust|press|flieg|drueck', 'brust'], ['schulter|seit', 'schulter'], ['wad|calf', 'waden'], ['bauch|core|crunch', 'bauch'], ['po|glut|gesaess|huef', 'glutes']].find(([r]) => new RegExp(r).test(n))?.[1] || 'ruecken'; };
 A.parseplan = f => { const d = Core.parsePlan(f.t, allEx()); if (!d.length) return toast('Ich habe keine Übung mit Sätzen erkannt, zum Beispiel „Bankdrücken 4x8“.'); const r = toPlan(d, 'Mein Plan'); editPlan(r.plan); if (r.own.length) toast(r.own.length === 1 ? `„${r.own[0].name}“ ist als eigene Übung angelegt` : `${r.own.length} eigene Übungen angelegt`); };
 
-function editPlan(p) { draft = p; closeSheet(); drawPlan(); }
+function editPlan(p) { draft = p; if (p.week) p.n0 ??= p.days.length; closeSheet(); drawPlan(); }
 function drawPlan(keep) {
   const o = $('#over'), y = o.scrollTop; o.hidden = false; document.body.style.overflow = 'hidden';
   o.innerHTML = `<div class="obar"><div class="wrap"><button class="icb" data-a="planx" aria-label="Schließen ohne zu speichern">${ic('x')}</button><h2>Plan bearbeiten</h2><button class="b" data-a="saveplan">Speichern</button></div></div>
   <div class="wrap obody"><label>Name des Plans<input id="pl-n" data-i="pln" value="${esc(draft.name)}" maxlength="60"></label>
-  ${draft.days.map((d, i) => `<div class="panel"><div class="hd" style="flex-wrap:nowrap"><input id="pd-${d.id}" data-i="pdn" data-n="${i}" value="${esc(d.name)}" aria-label="Name des Trainingstags" style="font-weight:800" maxlength="40">${draft.days.length > 1 ? `<button class="icb" data-a="pddel" data-n="${i}" aria-label="${esc(d.name)} entfernen">${ic('trash')}</button>` : ''}</div>
+  ${draft.days.map((d, i) => d.kind ? kindEdit(d, i) : `<div class="panel"><div class="hd" style="flex-wrap:nowrap"><input id="pd-${d.id}" data-i="pdn" data-n="${i}" value="${esc(d.name)}" aria-label="Name des Trainingstags" style="font-weight:800" maxlength="40">${draft.days.length > 1 ? `<button class="icb" data-a="pddel" data-n="${i}" aria-label="${esc(d.name)} entfernen">${ic('trash')}</button>` : ''}</div>
     <div class="list">${d.ex.map((e, j) => `<div style="padding:12px 0;display:grid;gap:10px"><div class="hd" style="flex-wrap:nowrap;gap:0"><b style="flex:1">${exLine(e)}</b><button class="icb" data-a="pxup" data-n="${i}" data-j="${j}" aria-label="Nach oben" ${j ? '' : 'disabled style="opacity:.25"'}>${ic('up')}</button><button class="icb" data-a="pxdel" data-n="${i}" data-j="${j}" aria-label="Übung entfernen">${ic('trash')}</button></div>
       <div class="f3" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['sets', 'Sätze'], ['lo', 'Wdh. von'], ['hi', 'bis'], ['rest', 'Pause s']].map(([k, l]) => `<label class="s">${l}<input id="px-${d.id}-${j}-${k}" data-i="pxv" data-n="${i}" data-j="${j}" data-k="${k}" inputmode="numeric" value="${e[k]}" style="text-align:center;padding:8px 4px"></label>`).join('')}</div></div>`).join('') || '<p class="s">Noch keine Übung.</p>'}</div>
     <button class="b l" style="background:var(--bg)" data-a="pxadd" data-n="${i}">${ic('plus')}Übung hinzufügen</button></div>`).join('')}
-  <button class="b l" data-a="pdadd">${ic('plus')}Trainingstag hinzufügen</button></div>`;
+  <h3>Einheit hinzufügen</h3><div class="btns"><button class="b l" data-a="pdadd">${ic('plus')}Krafttag</button><button class="b l" data-a="pdkind" data-k="cardio">${ic('plus')}Cardio</button><button class="b l" data-a="pdkind" data-k="mob">${ic('plus')}Mobility</button></div></div>`;
   o.scrollTop = keep ? y : 0;
 }
 const closeOver = () => { $('#over').hidden = true; $('#over').innerHTML = ''; document.body.style.overflow = ''; };
@@ -206,21 +211,19 @@ A.pdadd = () => { draft.days.push({ id: uid('d'), name: `Tag ${draft.days.length
 A.pxadd = d => pickExercise(e => { draft.days[d.n].ex.push({ id: e.id, sets: 3, lo: 8, hi: 12, rest: 90 }); closeSheet(); drawPlan(1); });
 A.planx = () => { const old = draft; draft = null; closeOver(); render(1); toast('Änderungen verworfen', () => editPlan(old), 'Weiter bearbeiten'); };
 A.saveplan = () => {
-  draft.days = draft.days.filter(d => d.ex.length); if (!draft.days.length) { draft.days = [{ id: uid('d'), name: 'Tag 1', ex: [] }]; drawPlan(); return toast('Füge mindestens eine Übung hinzu.'); }
+  draft.days = draft.days.filter(d => d.kind || d.ex.length); if (!draft.days.length) { draft.days = [{ id: uid('d'), name: 'Tag 1', ex: [] }]; drawPlan(); return toast('Füge mindestens eine Übung hinzu.'); }
   for (const d of draft.days) { d.name = d.name.trim() || 'Training'; for (const e of d.ex) if (e.lo > e.hi) [e.lo, e.hi] = [e.hi, e.lo]; }
-  draft.name = draft.name.trim() || 'Mein Plan'; const ps = clone(plans()), i = ps.list.findIndex(p => p.id === draft.id); i < 0 ? ps.list.push(draft) : ps.list[i] = draft; ps.active = draft.id;
+  draft.name = draft.name.trim() || 'Mein Plan'; if (draft.week) draft.week = Math.max(1, Math.min(7, draft.week + draft.days.length - draft.n0)); delete draft.n0; const ps = clone(plans()), i = ps.list.findIndex(p => p.id === draft.id); i < 0 ? ps.list.push(draft) : ps.list[i] = draft; ps.active = draft.id;
   Store.put('main', 'plans', ps); draft = null; closeOver(); S.tab = 'training'; S.train = 'plan'; render(); toast('Plan gespeichert');
 };
 
 /* ---------- Profil ---------- */
 A.profile = () => {
   const p = prof(), t = goalT();
-  openSheet('Profil', `<div id="acc">${accBox()}</div>${p.quiet ? '' : `<button class="row panel" style="display:flex" data-a="assist"><span class="g"><b>Ernährung und Unverträglichkeiten</b><span class="s">${dietLine()}</span></span>${ic('right')}</button>`}<form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
+  openSheet('Profil', `<div id="acc">${accBox()}</div>${p.quiet ? '' : `<button class="row panel" style="display:flex" data-a="assist"><span class="g"><b>Ernährung und Unverträglichkeiten</b><span class="s">${dietLine()}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="macros"><span class="g"><b>Kalorien und Makros</b><span class="s">${nf(t.kcal, 0)} kcal, ${macLine(t)}</span></span>${ic('right')}</button>`}<form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
   <div class="f2"><label>Schritte am Tag<input id="pf-st" name="stepGoal" inputmode="numeric" value="${p.stepGoal || 8000}"></label><label>Schlafziel in Stunden<input id="pf-sl" name="sleepGoal" inputmode="decimal" value="${nf((p.sleepGoal || 480) / 60)}"></label></div>
   <label>Gewicht deiner Langhantel<select id="pf-bar" name="bar">${[20, 15, 10, 7.5].map(b => `<option value="${b}" ${b === (p.bar || 20) ? 'selected' : ''}>${nf(b)} kg</option>`).join('')}</select></label>
   <label class="sw">Essen, Kalorien und Gewicht ausblenden<input type="checkbox" id="pf-q" name="quiet" ${p.quiet ? 'checked' : ''}></label>
-  <label class="sw" ${p.quiet ? 'hidden' : ''}>Eigene Kalorien- und Nährwertziele<input type="checkbox" id="pf-own" name="ownOn" data-i="own" ${p.own ? 'checked' : ''}></label>
-  <div id="ownbox" ${p.own ? '' : 'hidden'}><div class="f2">${[['kcal', 'Kalorien'], ['p', 'Eiweiß g'], ['c', 'Kohlenhydrate g'], ['f', 'Fett g']].map(([k, l]) => `<label>${l}<input id="pf-o${k}" name="o${k}" inputmode="numeric" value="${t[k]}"></label>`).join('')}</div></div>
   <button class="b w foot" style="position:static">Speichern</button></form>
   <section><h2>Aussehen</h2><div class="seg" style="margin:0">${[['auto', 'Wie das Handy'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([v, l]) => `<button type="button" data-a="look" data-v="${v}" aria-pressed="${Look.v === v}">${l}</button>`).join('')}</div></section>
   <section><h2>Deine Daten</h2><p class="s">${Store.mode === 'db' ? 'Deine Einträge sind privat und auf jedem Gerät da, auf dem du angemeldet bist.' : Store.mode === 'demo' ? 'Beispieldaten sind aktiv.' : acc()?.user() ? 'Deine Einträge liegen auf diesem Gerät und in deinem Konto.' : 'Deine Einträge liegen nur auf diesem Gerät.' + (window.TonnovaWeb ? ' Sichere sie ab und zu, denn mit der App werden auch sie gelöscht. <a href="datenschutz/" target="_blank" rel="noopener">Datenschutz</a>' : '')}</p>
@@ -231,12 +234,10 @@ A.profile = () => {
 };
 const dietLine = () => { const o = D.main.diet; if (!o) return 'Noch nichts angegeben'; return esc([Meal.DIET[o.diet]?.[0], ...(o.al || []).map(a => 'ohne ' + Meal.ALLERGY[a][0]), ...(o.co || []).map(c => Meal.COND[c].n)].join(', ')); };
 A.look = (d, b) => { Look.set(d.v); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
-I.own = (_, el) => { $('#ownbox').hidden = !el.checked; };
 const readBody = f => { const o = { goal: f.goal, sex: f.sex, age: Math.round(Core.num(f.age)), cm: Math.round(Core.num(f.cm)), kg: Core.r1(Core.num(f.kg)), act: +f.act, days: +f.days, eq: f.eq }; if (!(o.age >= 14 && o.age < 100)) return 'Bitte gib ein Alter zwischen 14 und 99 an.'; if (!(o.cm >= 120 && o.cm <= 230)) return 'Bitte prüfe die Größe in Zentimetern.'; if (!(o.kg >= 35 && o.kg <= 300)) return 'Bitte prüfe das Gewicht in Kilogramm.'; return o; };
 A.saveprofile = f => {
   const o = readBody(f); if (typeof o === 'string') return toast(o);
-  const t = Core.targets({ ...prof(), ...o }); let own = null;
-  if (f.ownOn) { own = { kcal: Math.round(Core.num(f.okcal)), p: Math.round(Core.num(f.op)), c: Math.round(Core.num(f.oc)), f: Math.round(Core.num(f.of)) }; if (Object.values(own).some(v => !(v >= 0))) return toast('Bitte fülle alle vier Ziele aus.'); if (own.kcal < t.bmr) return toast(`Unter ${nf(t.bmr, 0)} kcal fehlt deinem Körper die Grundversorgung. Wähle bitte mehr.`); }
+  const t = Core.targets({ ...prof(), ...o }), own = prof().own || null; if (own && own.kcal < t.bmr) return toast(`Dein eigenes Kalorienziel liegt jetzt unter deinem Grundumsatz von ${nf(t.bmr, 0)} kcal. Ändere es zuerst unter „Kalorien und Makros“.`); if (o.days !== prof().days && plan()?.week) { const ps = clone(plans()); delete ps.list.find(x => x.id === plan().id).week; Store.put('main', 'plans', ps); }
   saveProfile({ ...o, own, quiet: !!f.quiet, stepGoal: Math.max(1000, Math.round(Core.num(f.stepGoal.replace(/\./g, '')) || 8000)), sleepGoal: Math.min(720, Math.max(300, Math.round((Core.num(f.sleepGoal) || 8) * 60))), bar: +f.bar }); closeSheet(); render(1); toast('Profil gespeichert');
 };
 A.export = async () => { const data = JSON.stringify({ app: 'tonnova', v: 1, data: D }, null, 1); if (window.TonnovaNative?.real) return window.TonnovaNative.share(`tonnova-${today()}.json`, data); if (downloads) { try { await downloads.save({ filename: `tonnova-${today()}.json`, data }); return; } catch (e) { if (/declin|cancel|abort/i.test(e?.code || '')) return; } } try { await navigator.clipboard.writeText(data); toast('Daten als Text kopiert. Füge sie in eine Notiz ein.'); } catch { toast('Sichern ist in dieser Ansicht nicht möglich.'); } };

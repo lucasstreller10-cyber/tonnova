@@ -96,6 +96,10 @@ const Core = (() => {
     return { kcal, p: pr, c: carb, f: fat, bmr: Math.round(bmr), tdee: Math.round(tdee), noCut, bmi: r1(bmi) };
   }
 
+  // Tagesziel: errechneter Bedarf, eigene Kalorien und eigene Verteilung in Prozent (p, c, f)
+  const grams = (kcal, s) => ({ p: Math.round(kcal * s.p / 400), c: Math.round(kcal * s.c / 400), f: Math.round(kcal * s.f / 900) });
+  function goal(p) { const t = { ...targets(p), ...(p.own || {}) }; return p.split ? { ...t, ...grams(t.kcal, p.split), split: true } : t; }
+
   const sum = list => list.reduce((a, e) => ({ k: a.k + (e.k || 0), p: a.p + (e.p || 0), c: a.c + (e.c || 0), f: a.f + (e.f || 0) }), { k: 0, p: 0, c: 0, f: 0 });
   const portion = (food, g) => ({ k: Math.round(food.k * g / 100), p: r1(food.p * g / 100), c: r1(food.c * g / 100), f: r1(food.f * g / 100) });
   function recipeSum(r, foodBy) {
@@ -278,5 +282,5 @@ const Core = (() => {
     return plan.days[(plan.days.findIndex(d => d.id === last.dayId) + 1) % plan.days.length];
   };
 
-  return { iso, parse, addDays, today, weekStart, diffDays, num, r1, pad, e1rm, isWork, volume, setCount, muscleSets, lastSets, suggest, history, records, plates, GOALS, ACT, targets, sum, portion, recipeSum, weightTrend, weekStreak, parsePlan, matchExercise, parseHealth, parseWatch, mergeWatch, healthRows, advice, recommendTemplate, buildPlan, nextDay, fmtMin, norm };
+  return { iso, parse, addDays, today, weekStart, diffDays, num, r1, pad, e1rm, isWork, volume, setCount, muscleSets, lastSets, suggest, history, records, plates, GOALS, ACT, targets, goal, grams, sum, portion, recipeSum, weightTrend, weekStreak, parsePlan, matchExercise, parseHealth, parseWatch, mergeWatch, healthRows, advice, recommendTemplate, buildPlan, nextDay, fmtMin, norm };
 })();
