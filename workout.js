@@ -30,7 +30,7 @@ function drawW(keep) {
   const o = $('#over'), y = o.scrollTop, total = W.ex.reduce((a, e) => a + e.sets.length, 0), done = W.ex.reduce((a, e) => a + e.sets.filter(s => s.done).length, 0);
   o.innerHTML = `<div class="obar"><div class="wrap"><button class="icb" data-a="wmin" aria-label="${W.edit ? 'Abbrechen' : 'Minimieren, Training läuft weiter'}">${ic(W.edit ? 'x' : 'down')}</button><div style="flex:1"><h2>${esc(W.name)}</h2><p class="s n" id="wclock">${W.edit ? dRel(W.date) : clock(Date.now() - W.start)}</p></div><button class="b" data-a="wend">${W.edit ? 'Speichern' : 'Beenden'}</button></div></div>
   <div class="wrap obody">${total ? `<p class="s" id="wprog">${done} von ${total} Sätzen</p><div class="oprog"><i style="width:${pct(done, total)}%"></i></div>` : ''}${W.ex.map(cardW).join('')}<div class="btns"><button class="b l" data-a="wadd">${ic('plus')}Übung hinzufügen</button></div>
-  ${W.edit ? '' : `<button class="t" data-a="wdrop" style="justify-self:start">${ic('trash')}Training verwerfen</button>`}</div><div class="rest" id="rest" hidden></div>`;
+  ${W.edit ? '' : `<button class="t" data-a="wdrop" style="justify-self:start">${ic('trash')}Training verwerfen</button>`}</div>${curSet() ? `<div class="wbar" id="wbar">${wBar()}</div>` : ''}<div class="rest ${curSet() ? 'up' : ''}" id="rest" hidden></div>`;
   o.scrollTop = keep ? y : 0; tickW();
 }
 function cardW(e, i) {
@@ -40,7 +40,7 @@ function cardW(e, i) {
   const last = Core.lastSets(strength(), e.id, W.id), cur = e.sets.find(s => !s.done) || e.sets.at(-1); let k = 0;
   return `<div class="xc" id="xc">${headline}<div class="xb">${e.why && !W.edit ? `<p class="s">${esc(e.why)}</p>` : !last ? '<p class="s">Zum ersten Mal dabei. Wähle ein Gewicht, bei dem am Ende noch zwei Wiederholungen gehen würden.</p>' : ''}
   <div class="sets"><div class="set"><span class="h">Satz</span><span class="h">Zuletzt</span><span class="h">${isBW(x) ? 'Zusatz kg' : 'kg'}</span><span class="h">Wdh.</span><span class="h"></span></div>
-  ${e.sets.map((s, j) => { const p = last?.sets[k], lab = s.warm ? 'A' : ++k; return `<div class="set ${s.done ? 'dn' : s === cur ? 'cu' : ''}"><button class="num ${s.warm ? 'wa' : ''}" data-a="wset" data-n="${i}" data-j="${j}" aria-label="Satz ${j + 1}${s.warm ? ', Aufwärmsatz' : ''}, Optionen">${lab}</button><span class="pv">${s.warm || !p ? '' : `${p.w ? nf(p.w) + ' × ' : ''}${p.r}`}</span>
+  ${e.sets.map((s, j) => { const p = last?.sets[k], lab = s.warm ? 'A' : ++k; return `<div class="set ${s.done ? 'dn' : s === cur ? 'cu' : ''}"><button class="num ${s.warm ? 'wa' : ''}" data-a="wsopt" data-n="${i}" data-j="${j}" aria-label="Satz ${j + 1}${s.warm ? ', Aufwärmsatz' : ''}, Optionen">${lab}</button><span class="pv">${s.warm || !p ? '' : `${p.w ? nf(p.w) + ' × ' : ''}${p.r}`}</span>
     <input id="s${i}-${j}w" data-i="wv" data-n="${i}" data-j="${j}" data-k="w" inputmode="decimal" enterkeyhint="done" value="${s.w == null ? '' : nf(s.w, 2)}" placeholder="${isBW(x) ? '0' : ''}" aria-label="Gewicht Satz ${j + 1}"><input id="s${i}-${j}r" data-i="wv" data-n="${i}" data-j="${j}" data-k="r" inputmode="numeric" enterkeyhint="done" value="${s.r ?? ''}" aria-label="Wiederholungen Satz ${j + 1}"><button class="ck" data-a="wck" data-n="${i}" data-j="${j}" aria-pressed="${!!s.done}" aria-label="Satz ${j + 1} erledigt">${ic('check')}</button></div>`; }).join('')}</div>
   <div id="pv">${x.eq === 'lh' && cur?.w ? plateView(cur.w, prof().bar || 20) : ''}</div>
   <div class="chips"><button class="chip" data-a="wsadd" data-n="${i}">${ic('plus')}Satz</button><button class="chip" data-a="winfoex" data-id="${e.id}">${ic('info')}Ausführung</button>${W.edit ? '' : `<button class="chip" data-a="pain" data-n="${i}" data-x="${e.id}">Es zwickt</button>`}<button class="chip" data-a="wswap" data-n="${i}">${ic('swap')}Tauschen</button><button class="chip" data-a="wxdel" data-n="${i}">${ic('trash')}Entfernen</button></div></div></div>`;
@@ -50,7 +50,7 @@ I.wv = (d, el) => {
   const e = W.ex[d.n], s = e.sets[d.j], v = Core.num(el.value); if (v != null && (v < 0 || v > 999)) return; s[d.k] = d.k === 'r' && v != null ? Math.round(v) : v;
   // Offene Folgesätze übernehmen den neuen Wert, solange sie nicht selbst geändert wurden
   s[d.k + 'x'] = 1; if (d.k === 'w') e.sets.forEach((q, j) => { if (j > +d.j && !q.done && !q.wx && !q.warm && !s.warm) { q.w = v; const f = $(`#s${d.n}-${j}w`); if (f) f.value = v == null ? '' : nf(v, 2); } });
-  if (exBy(e.id)?.eq === 'lh') $('#pv').innerHTML = s.w ? plateView(s.w, prof().bar || 20) : ''; saveW();
+  if ($('#wbar')) $('#wbar').innerHTML = wBar(); if (exBy(e.id)?.eq === 'lh' && $('#pv')) $('#pv').innerHTML = s.w ? plateView(s.w, prof().bar || 20) : ''; saveW();
 };
 A.wck = d => {
   const e = W.ex[d.n], s = e.sets[d.j], x = exBy(e.id);
@@ -63,7 +63,7 @@ A.wck = d => {
   saveW(); drawW(1);
 };
 A.wsadd = d => { const e = W.ex[d.n], l = e.sets.at(-1); e.sets.push({ w: l?.w ?? null, r: l?.r ?? null, done: false }); saveW(); drawW(1); };
-A.wset = d => { const s = W.ex[d.n].sets[d.j]; openSheet(`Satz ${+d.j + 1}`, `<div class="pick"><button data-a="wwarm" data-n="${d.n}" data-j="${d.j}">${s.warm ? 'Als Arbeitssatz zählen' : 'Als Aufwärmsatz markieren'}<small>${s.warm ? '' : 'zählt nicht zur Statistik'}</small></button><button data-a="wsdel" data-n="${d.n}" data-j="${d.j}">Satz entfernen${ic('trash')}</button></div>`); };
+A.wsopt = d => { const s = W.ex[d.n].sets[d.j]; openSheet(`Satz ${+d.j + 1}`, `<div class="pick"><button data-a="wwarm" data-n="${d.n}" data-j="${d.j}">${s.warm ? 'Als Arbeitssatz zählen' : 'Als Aufwärmsatz markieren'}<small>${s.warm ? '' : 'zählt nicht zur Statistik'}</small></button><button data-a="wsdel" data-n="${d.n}" data-j="${d.j}">Satz entfernen${ic('trash')}</button></div>`); };
 A.wwarm = d => { const s = W.ex[d.n].sets[d.j]; s.warm = !s.warm; closeSheet(); saveW(); drawW(1); };
 A.wsdel = d => { const e = W.ex[d.n], i = +d.n, [s] = e.sets.splice(d.j, 1); if (!e.sets.length) { W.ex.splice(i, 1); } closeSheet(); saveW(); drawW(1); toast('Satz entfernt', () => { if (!W.ex.includes(e)) W.ex.splice(i, 0, e); e.sets.splice(d.j, 0, s); saveW(); drawW(1); }); };
 A.winfoex = d => A.exinfo(d);

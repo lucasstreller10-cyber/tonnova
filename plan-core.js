@@ -217,7 +217,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     const meats = items.filter(i => i.x.n.meat).length; if (meats) c += ctx.meat >= L.meatWeek ? 500 : ctx.meat >= 4 ? 7 : 0; if (meats > 1) c += L.hard ? 500 : 3; if (s.egg) c += ctx.egg * 3;
     for (const { x, q, slot } of items) {
       const u = ctx.used[x.id] || [], last = u.at(-1), left = slot === 1 && x.prep && last?.d === ctx.d - 1 && last.slot === 2 && u.length === 1;
-      c += left ? -3 : u.length * (slot === 3 ? 3 : 7) + (last && ctx.d - last.d < 2 ? 9 : 0); if (x.like) c -= 3; if (!x.s.includes(slot)) c += 4; if (q > 2) c += 5; if (q < .75 && slot !== 3) c += 4;
+      c += left ? -3 : u.length * (slot === 3 ? 3 : 7) * (ctx.eco ? .55 : 1) + (last && ctx.d - last.d < 2 ? (ctx.eco ? 4 : 9) : 0); if (x.like) c -= 3; if (!x.s.includes(slot)) c += 4; if (q > 2) c += 5; if (q < .75 && slot !== 3) c += 4;
       if (slot === 3 && x.n.c * q > L.carbSnack) c += 400; if (slot !== 3) c += Math.max(0, x.n.c * q - L.carbMeal) * .8;
     }
     const ids = items.map(i => i.x.id); if (new Set(ids).size < ids.length) c += 60; return c;
@@ -231,12 +231,28 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   function rescale(days, Ts, { recBy, foodBy }) {
     return days.map((d, di) => { const T = Array.isArray(Ts) ? Ts[di] : Ts; const it = d.flatMap((l, slot) => l.map(i => { const r = i.r && recBy(i.r); return { i, slot, q: i.q, x: r ? { n: nutri(r, foodBy) } : null }; })), rec = it.filter(x => x.x), fix = it.filter(x => !x.x).reduce((a, x) => a + (itemSum(x.i, recBy, foodBy)?.k || 0), 0), goal = { kcal: Math.max(0, T.kcal - fix) }, k = rec.reduce((a, x) => a + x.x.n.k * x.q, 0); if (rec.length && k) { rec.forEach(x => x.q = Math.max(.5, Math.min(x.slot === 3 ? 1.5 : 3, rq(x.q * goal.kcal / k)))); tune(rec, goal); } return [0, 1, 2, 3].map(s => it.filter(x => x.slot === s).map(x => x.x ? { ...x.i, q: x.q } : x.i)); });
   }
+  // Ganze Woche nachbessern: angebrochene Packungen aufbrauchen, im Sparmodus auch auf den Preis achten
+  // pk(id) liefert Packung g, Preis k je kg und w: wie schnell der Rest verdirbt (0 hält lange, 1 wenige Tage)
+  function need(all, pers) { const g = {}; for (const day of all) for (const i of day) for (const y of i.x.r.ing) if (Array.isArray(y)) g[y[0]] = (g[y[0]] || 0) + y[1] * i.q * pers / (i.x.r.serv || 1); return g; }
+  function rests(g, pk) { let eur = 0, lost = 0, pts = 0, stock = 0, kinds = 0; const l = []; for (const id in g) { const p = pk(id); if (!p) continue; const n = p.g ? Math.max(1, Math.ceil(g[id] / p.g - .05)) : 0, rest = p.g ? Math.max(0, n * p.g - g[id]) : 0, sp = p.w * rest * p.k / 1000; kinds++; if (p.w < .3) stock += rest * p.k / 1000; eur += (g[id] + (p.w >= .3 ? rest : 0)) * p.k / 1000; if (p.w && rest > p.g * .06) { lost += sp; pts += sp * 3 + p.w * Math.min(4, rest / 60); l.push({ id, rest: Math.round(rest), n, w: p.w, eur: rest * p.k / 1000 }); } } return { eur, lost, pts, stock, kinds, l }; }
+  function thrift(all, Ls, cans, o, rnd) {
+    const pers = o.pers || 1, eco = o.eco, wk = a => { const ctx = { used: {}, meat: 0, egg: 0, d: 0, eco }; let c = 0; a.forEach((b, d) => { ctx.d = d; c += cost(b, Ls[d], ctx); if (b.some(i => i.x.n.meat)) ctx.meat++; if (b.some(i => i.x.n.egg)) ctx.egg++; for (const i of b) (ctx.used[i.x.id] ||= []).push({ d, slot: i.slot }); }); const r = rests(need(a, pers), o.pk); return { c: c + r.pts * 2.2 / Math.sqrt(pers) + r.eur / pers * (eco ? 9 : .35) + r.stock * (eco ? 2.2 : .3) + r.kinds * (eco ? 1.2 : .7), l: r.l }; };
+    let cur = wk(all);
+    for (let t = 0; t < (eco ? 6000 : 2600); t++) {
+      const d = Math.floor(rnd() * all.length), old = all[d], b = old.map(i => ({ ...i })), j = Math.floor(rnd() * b.length), i = b[j], m = rnd();
+      if (m < .3 && b.length > 1) { const k = (j + 1 + Math.floor(rnd() * (b.length - 1))) % b.length; i.q += STEP; b[k].q -= STEP; if (i.q > (i.slot === 3 ? 1.5 : 2.5) || b[k].q < .5) continue; }
+      else { let L = cans[d][i.slot]; if (m < .75 && cur.l.length) { const z = cur.l[Math.floor(rnd() * cur.l.length)].id, f = L.filter(x => x.r.ing.some(y => y[0] === z)); if (f.length) L = f; } const x = L[Math.floor(rnd() * L.length)]; if (x.id === i.x.id) continue; const kc = i.x.n.k * i.q; i.x = x; i.q = Math.max(.5, Math.min(i.slot === 3 ? 1.5 : 2.5, rq(kc / x.n.k))); tune(b, Ls[d].T); }
+      all[d] = b; const n = wk(all); if (n.c < cur.c) cur = n; else all[d] = old;
+    }
+  }
   // Wochenplan: viele Tageskombinationen durchrechnen und die beste behalten
   function generate(o, Ts, { recipes, foodBy, seed = 1 }) {
     const week = Array.isArray(Ts); let T = week ? Ts[0] : Ts;
     let z = seed % 2147483646 + 1; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647, P = pool(o, recipes, foodBy), snack = o.snack !== false, sp = SPLIT[snack ? 4 : 3], by = [0, 1, 2, 3].map(i => P.filter(x => x.s.includes(i) || (i === 1 && x.s.includes(2)) || (i === 2 && x.s.includes(1))));
+    // Sparmodus: je Mahlzeit nur die günstigere Hälfte, bezogen auf Kalorien und Eiweiß
+    if (o.eco && o.pk) { const c = new Map(P.map(x => [x, x.r.ing.reduce((a, y) => a + (Array.isArray(y) ? y[1] * (o.pk(y[0])?.k ?? 8) / 1000 : 0), 0) / (x.r.serv || 1) / (x.n.k + x.n.p * 8)])); by.forEach((l, i) => { if (l.length > 12) by[i] = [...l].sort((a, b) => c.get(a) - c.get(b)).slice(0, Math.max(12, Math.ceil(l.length * .5))); }); }
     const need = snack ? [0, 1, 2, 3] : [0, 1, 2], empty = need.filter(i => !by[i].length); if (empty.length) return { fail: empty, pool: by.map(x => x.length) };
-    const ctx = { used: {}, meat: 0, egg: 0, d: 0 }, days = [];
+    const ctx = { used: {}, meat: 0, egg: 0, d: 0 }, days = [], all = [], Ls = [], cans = [], eco = !!o.eco;
     for (let d = 0; d < 7; d++) {
       ctx.d = d; if (week) T = Ts[d]; const L = limits(o, T), dsp = T.peri ? sp.map((v, i) => v * (T.peri.around.includes(i) ? 1.22 : .84)) : sp; let best = null, bc = 1e9;
       // Nur Gerichte, die mit einer essbaren Portion den Anteil am Tag schaffen
@@ -247,8 +263,10 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
         const c = cost(items, L, ctx); if (c < bc) { bc = c; best = items; }
       }
       if (best.some(i => i.x.n.meat)) ctx.meat++; if (best.some(i => i.x.n.egg)) ctx.egg++; for (const i of best) (ctx.used[i.x.id] ||= []).push({ d, slot: i.slot });
-      days.push([0, 1, 2, 3].map(s => best.filter(i => i.slot === s).map(i => ({ r: i.x.id, q: i.q }))));
+      all.push(best); Ls.push(L); cans.push(can);
     }
+    if (o.pk) thrift(all, Ls, cans, o, rnd);
+    for (const b of all) days.push([0, 1, 2, 3].map(s => b.filter(i => i.slot === s).map(i => ({ r: i.x.id, q: i.q }))));
     return { days, pool: by.map(x => x.length) };
   }
   // Andere Gerichte für einen Platz, die besten zuerst
@@ -270,5 +288,5 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     const t = {}; for (const d of ds) for (const i of plan.days[d].flat()) { if (i.r) { const r = recBy(i.r); if (!r) continue; for (const x of r.ing) { const id = Array.isArray(x) ? x[0] : '=' + x.n, g = (Array.isArray(x) ? x[1] : x.g || 0) * i.q / (r.serv || 1) * pers; t[id] = (t[id] || 0) + g; } } else t[i.f] = (t[i.f] || 0) + i.g * pers; }
     const ord = Object.fromEntries(AISLE.map(([k], i) => [k, i])); return Object.entries(t).map(([id, g]) => ({ id: id[0] === '=' ? null : id, n: id[0] === '=' ? id.slice(1) : null, g: Math.ceil(g / 5) * 5, cat: ING[id]?.cat || '' })).sort((a, b) => ord[a.cat] - ord[b.cat]);
   }
-  return { ING, SWAP, DIET, ALLERGY, COND, CARE, AISLE, FLAGN, ban, adapt, nutri, pool, slots, generate, rescale, alternatives, itemSum, daySum, shop, limits, fitQ };
+  return { rests, ING, SWAP, DIET, ALLERGY, COND, CARE, AISLE, FLAGN, ban, adapt, nutri, pool, slots, generate, rescale, alternatives, itemSum, daySum, shop, limits, fitQ };
 })();

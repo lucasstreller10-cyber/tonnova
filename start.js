@@ -42,7 +42,7 @@ const vWay = () => page(`<div>${S.redo ? '<button class="t" style="margin:0 0 10
 A.wayset = (d, b) => { WY[d.k] = d.v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#wy-' + d.k).textContent = AREA[d.k][2][d.v]; };
 A.waygo = () => {
   let d = {}; try { d = JSON.parse(localStorage.getItem('eisenzeit:entwurf')) || {}; } catch {} const m = { ...WY }, food = m.essen !== 'selbst', all = Object.values(m).every(v => v === 'selbst');
-  WZ = { page: true, self: all, m, i: 0, steps: ['ziel', 'koerper', 'training', 'tage', ...(all ? [] : ['gesund']), ...(food ? ['essen', 'vertraegt'] : []), ...(food || m.ziel !== 'auto' ? ['alltag'] : []), ...(m.train === 'mit' ? ['gtrain'] : []), ...(m.essen === 'mit' ? ['gessen'] : [])], v: { goal: 'muskel', style: 'muskel', sex: 'm', act: 1.4, days: 3, eq: 'gym', tmin: 60, lvl: 1, cardio: 0, mob: '', tz: '', mac: 'auto', diet: 'alles', min: 35, snack: true, pers: 1, ...(S.redo && redoVals()), ...d } }; drawWiz();
+  WZ = { page: true, self: all, m, i: 0, steps: ['ziel', 'koerper', 'training', 'tage', ...(all ? [] : ['gesund']), ...(food ? ['essen', 'vertraegt'] : []), ...(food || m.ziel !== 'auto' ? ['alltag'] : []), ...(m.train === 'mit' ? ['gtrain'] : []), ...(m.essen === 'mit' ? ['gessen'] : [])], v: { goal: 'muskel', style: 'muskel', sex: 'm', act: 1.4, days: 3, eq: 'gym', tmin: 60, lvl: 1, cardio: 0, mob: '', tz: '', mac: 'auto', diet: 'alles', min: 35, snack: true, pers: 1, eco: false, ...(S.redo && redoVals()), ...d } }; drawWiz();
 };
 const redoVals = () => { const p = prof(), o = clone(D.main.diet || {}), t = D.main.trainopt || {}; return { ...o, goal: p.goal, style: styKey(p), sex: p.sex, age: p.age, cm: p.cm, kg: p.kg, act: p.act, days: p.days, eq: p.eq, ...(t.lvl && { lvl: t.lvl, tmin: t.min }), care: p.quiet ? ['ess'] : [] }; };
 A.wziel = () => { WZ.m.ziel = 'mit'; render(1); };
@@ -52,7 +52,7 @@ A.wwd = (d, b) => { const s = new Set(WZ.v.wd), v = +d.v; s.has(v) ? s.delete(v)
 // Profil aus den Antworten, für Vorschau und Abschluss gleich
 function wizProf() {
   const v = WZ.v, b = readBody(v), care = v.care || [], sick = !!(care.length || (v.co?.length && b.age < 18)), quiet = care.includes('ess'); if (typeof b === 'string') return b;
-  const p = { ...b, ...(quiet && !styOkQuiet(b.style) ? { goal: 'fit', style: 'fit' } : {}), stepGoal: STYLES[b.style]?.steps || 8000, sleepGoal: 480, bar: 20, since: today(), ...(S.redo && { since: prof().since || today(), bar: prof().bar || 20, watch: prof().watch, ...(WZ.self && { noCut: prof().noCut, lowP: prof().lowP }) }), wd: v.wd || Tag.week(wizSess(v)), ...(sick ? careProfile(care) : {}) }, z = WZ.m.ziel !== 'auto', own = !sick && z && ownGoal();
+  const p = { ...b, ...(quiet && !styOkQuiet(b.style) ? { goal: 'fit', style: 'fit' } : {}), stepGoal: STYLES[b.style]?.steps || 8000, sleepGoal: 480, bar: 20, simple: true, since: today(), ...(S.redo && { since: prof().since || today(), bar: prof().bar || 20, simple: !!prof().simple, watch: prof().watch, ...(WZ.self && { noCut: prof().noCut, lowP: prof().lowP }) }), wd: v.wd || Tag.week(wizSess(v)), ...(sick ? careProfile(care) : {}) }, z = WZ.m.ziel !== 'auto', own = !sick && z && ownGoal();
   if (own) p.own = own; if (!sick && z && MACP[v.mac]?.s) p.split = MACP[v.mac].s; if (v.tz) p.times = Object.fromEntries(p.wd.map(i => [i, v.tz])); return { p, care, sick, quiet };
 }
 const styOkQuiet = k => !['abnehmen', 'bodybuilding'].includes(k);
@@ -86,7 +86,7 @@ function finishStart() {
   ready = { p, o, pl, mp, t, care, sick, quiet, m }; render(); scrollTo(0, 0);
 }
 const emptyWeek = () => ({ kind: 'own', days: emptyDays(), at: today() });
-function saveStart(p, pl, o, mp) { const re = S.redo; S.redo = false; Store.put('main', 'profile', p); if (pl && (re || !plans().list.length)) Store.put('main', 'plans', { list: [...clone(plans().list), pl], active: pl.id }); if (re) { S.cd = S.cw = null; } if (o) Store.put('main', 'diet', o); if (mp) savePlan(mp); if (!p.quiet) setDay(today(), { kg: p.kg }); try { localStorage.removeItem('eisenzeit:entwurf'); } catch {} WZ = null; ready = null; S.pd = null; }
+function saveStart(p, pl, o, mp) { const re = S.redo; S.redo = false; Store.put('main', 'profile', p); if (pl && (re || !plans().list.length)) Store.put('main', 'plans', { list: [...clone(plans().list), pl], active: pl.id }); if (re) { S.cd = S.cw = null; if (cyc()) Store.put('main', 'cycle', null); } if (o) Store.put('main', 'diet', o); if (mp) savePlan(mp); if (!p.quiet) setDay(today(), { kg: p.kg }); try { localStorage.removeItem('eisenzeit:entwurf'); } catch {} WZ = null; ready = null; S.pd = null; }
 function vReady() {
   const { p, o, pl, mp, t, care, sick, quiet, m } = ready, fit = r => o ? Meal.adapt(r, Meal.ban(o)) : r;
   return page(`<h1 style="font-size:clamp(28px,8vw,38px)">${quiet ? 'Danke, dass du das sagst' : m.train === 'mit' || m.essen === 'mit' ? 'Euer gemeinsamer Plan' : 'Unsere Empfehlung für dich'}</h1>${quiet ? '' : RECO(o?.co.length || sick)}
@@ -96,7 +96,7 @@ function vReady() {
   <button class="b w go" data-a="begin">Loslegen</button>`, `<div class="wz"><button class="icb" data-a="unready" aria-label="Zurück">${ic('left')}</button><span></span></div>`);
 }
 A.unready = () => { ready = null; render(); };
-A.begin = () => { const r = ready, k = ['profile', 'plans', 'diet', 'mealplan'], old = S.redo && k.map(x => clone(D.main[x] || null)), un = old ? () => { k.forEach((x, i) => Store.put('main', x, old[i])); render(1); } : undefined; saveStart(r.p, r.pl, r.o, r.mp || (r.m.essen === 'selbst' && !r.quiet ? emptyWeek() : null)); if (!r.pl) { S.tab = 'training'; S.train = 'plan'; render(); return toast('Alles ist gespeichert. Leg jetzt deinen Trainingsplan an.', un); } S.tab = 'heute'; render(); toast(r.mp ? 'Alles ist gespeichert. Den Wochenplan findest du unter Essen.' : 'Alles ist gespeichert.', un); };
+A.begin = () => { const r = ready, k = ['profile', 'plans', 'diet', 'mealplan', 'cycle'], old = S.redo && k.map(x => clone(D.main[x] || null)), un = old ? () => { k.forEach((x, i) => Store.put('main', x, old[i])); render(1); } : undefined; saveStart(r.p, r.pl, r.o, r.mp || (r.m.essen === 'selbst' && !r.quiet ? emptyWeek() : null)); if (!r.pl) { S.tab = 'training'; S.train = 'plan'; render(); return toast('Alles ist gespeichert. Leg jetzt deinen Trainingsplan an.', un); } S.tab = 'heute'; render(); toast(r.mp ? 'Alles ist gespeichert. Den Wochenplan findest du unter Essen.' : 'Alles ist gespeichert.', un); };
 
 function boot(state) {
   if (state === 'langsam' && !booted) { $('#load').textContent = 'Das dauert länger als sonst. Prüfe deine Verbindung, die App versucht es weiter.'; return; }
@@ -105,7 +105,7 @@ function boot(state) {
   if (state === 'leer') { closeSheet(); closeOver(); S.tab = 'heute'; return render(); }
   if (!booted) startAccount();
   booted = true; const at = prof() && autoTune(); if (at) setTimeout(() => toast(`Plan angepasst: ${at.x.t}`, at.un), 900); const h = location.hash.slice(1); if (PAGES.includes(h)) S.tab = h; if (hot?.tab && !S.hot) { Object.assign(S, hot, { hot: 1 }); }
-  if (prof()) untmp(); render(); if (!locked()) { if (D.main.active && prof()) A.resume(); else if (prof()) resumeFlow(); } syncWatch(false);
+  if (prof()) { untmp(); cycSync(); } render(); if (!locked()) { if (D.main.active && prof()) A.resume(); else if (prof()) resumeFlow(); } syncWatch(false);
 }
 A.reload = () => location.reload(); A.golocal = () => Store.local();
 let hot = null;
@@ -118,5 +118,5 @@ if (window.claude?.use) {
   claude.use('downloads').then(s => downloads = s).catch(() => {});
 }
 // Über Mitternacht offen: auf den neuen Tag springen
-let dayNow = today(); setInterval(() => { if (today() !== dayNow) { if (S.date === dayNow) S.date = today(); dayNow = today(); if (prof()) untmp(); boot('neu'); } }, 30000);
+let dayNow = today(); setInterval(() => { if (today() !== dayNow) { if (S.date === dayNow) S.date = today(); dayNow = today(); if (prof()) { untmp(); cycSync(); } boot('neu'); } }, 30000);
 addEventListener('claude:export', e => { if (S.tab === 'training' && S.train === 'verlauf') e.detail.setRows('#app main', workouts().map(w => ({ Datum: w.date, Training: w.name, Minuten: Math.round((w.end - w.start) / 6e4), Übungen: (w.ex || []).map(x => `${exBy(x.id)?.name}: ${x.sets.map(s => `${s.w}x${s.r}`).join(' ')}`).join('; ') }))); });

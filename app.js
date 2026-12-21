@@ -67,9 +67,9 @@ V.heute = () => {
   return `<header class="field hero"><div class="wrap"><div class="top"><div><p class="s">${dLong(today())}</p><h1>${hello()}</h1></div><button class="icb" data-a="profile" aria-label="Profil und Einstellungen">${ic('gear')}</button></div>${disc}</div></header>
   <main class="wrap" style="padding-top:4px"><div class="next"><div class="hd"><div><p class="s">${act || did.length ? 'Heute' : now ? 'Heute dran' : up?.d ? 'Heute ist Ruhetag. Als Nächstes' : 'Als Nächstes'}</p><h2>${title}</h2><p class="s">${sub}</p></div>${dayMark(act || did.length ? null : next)}</div>
   <button class="week" data-a="cal" aria-label="${n} von ${weekGoal()} Trainings diese Woche. Kalender öffnen">${weekDots()}</button>${act ? `<button class="b go w" data-a="resume">Training fortsetzen</button>` : `<button class="b go w" data-a="${next ? 'startday' : 'startfree'}" ${next ? `data-d="${next.id}"` : ''}>${did.length ? 'Noch ein Training' : now || !up?.d ? 'Training starten' : 'Heute vorziehen'}</button>`}</div>
-  ${coachCard()}${tuneCard()}${teamCard()}
+  ${coachCard()}${tuneCard()}${simple() && !team() ? '' : teamCard()}${growCard()}
   ${tips.length ? `<section><h2>Empfehlungen für heute</h2><div class="tips">${tips.map(tipBox).join('')}</div></section>` : ''}
-  ${focusCard()}${tipCard()}
+  ${focusCard()}${simple() ? '' : tipCard()}
   ${p.quiet ? '' : todayPlan()}
   <section><div class="hd"><h2>Dein Tag</h2>${source() && Store.mode !== 'demo' ? `<button class="t" data-a="health">${p.watch ? (Watch.state === 'einrichten' || Watch.state === 'fehler' ? 'Uhr prüfen' : 'Uhr verbunden') : 'Uhr verbinden'}</button>` : ''}</div><div class="bento">
     ${p.quiet ? '' : `<div class="tile wide" style="min-height:0;gap:14px"><div class="hd"><span class="k">${ic('food')}Nährwerte</span><button class="rnd" data-a="addfood" data-date="${today()}" aria-label="Essen eintragen">${ic('plus')}</button></div>${macroBars(s, t)}</div>`}
@@ -114,7 +114,7 @@ A.saveweigh = f => {
 };
 
 /* ---------- Training ---------- */
-V.training = () => head('Training', '', seg('train', [['plan', 'Plan'], ['cardio', 'Cardio'], ['mob', 'Mobility'], ['uebungen', 'Übungen'], ['verlauf', 'Verlauf']])) + `<main class="wrap">${{ plan: vPlan, cardio: vCardio, mob: vMob, uebungen: vEx, verlauf: vHist }[S.train]()}</main>`;
+V.training = () => head('Training', '', seg('train', simple() ? [['plan', 'Plan'], ['verlauf', 'Verlauf']] : [['plan', 'Plan'], ['cardio', 'Cardio'], ['mob', 'Mobility'], ['uebungen', 'Übungen'], ['verlauf', 'Verlauf']])) + `<main class="wrap">${{ plan: vPlan, cardio: vCardio, mob: vMob, uebungen: vEx, verlauf: vHist }[simple() && S.train !== 'verlauf' ? 'plan' : S.train]()}${moreBtn()}</main>`;
 const exLine = e => { const x = exBy(e.id); return `${esc(x?.name || 'Gelöschte Übung')}`; };
 function vPlan() {
   const p = plan();
@@ -123,7 +123,7 @@ function vPlan() {
   return `${vCal()}
   <section><div class="hd"><h2>${esc(p.name)}</h2><button class="t" data-a="editplan" data-id="${p.id}">Bearbeiten</button></div>
   ${p.days.length ? `<div class="list">${p.days.map(d => `<div class="row"><button class="g" data-a="dayinfo" data-d="${d.id}"><b>${esc(d.name)}</b><span class="s">${on(d)}</span><span class="s clip">${d.kind ? dayLine(d) : d.ex.map(exLine).join(', ')}</span></button><button class="rnd play" data-a="startday" data-d="${d.id}" aria-label="${esc(d.name)} starten">${ic('play')}</button></div>`).join('')}</div>` : ''}</section>
-  ${vTune()}
+  ${simple() ? '' : vTune()}
   <div class="btns"><button class="b l" data-a="startfree">Freies Training</button><button class="b l" data-a="newplan">${ic('plus')}Neuer Plan</button></div>
   ${plans().list.length > 1 ? `<section><h2>Deine anderen Pläne</h2><div class="list">${plans().list.filter(x => x.id !== p.id).map(x => `<div class="row"><div class="g"><b>${esc(x.name)}</b><span class="s">${x.days.length} Trainingstage</span></div><button class="t" data-a="useplan" data-id="${x.id}">Verwenden</button><button class="icb" data-a="delplan" data-id="${x.id}" aria-label="${esc(x.name)} löschen">${ic('trash')}</button></div>`).join('')}</div></section>` : ''}`;
 }
@@ -143,7 +143,8 @@ function pickExercise(cb, m = '', back = null) {
   pick = { cb, m, q: '', back };
   openSheet('Übung wählen', `<input id="pq" type="search" data-i="pq" placeholder="Übung suchen" aria-label="Übung suchen"><div id="pchips">${muscleChips(m, 'pm')}</div><div class="list" id="plist">${exRows(exFilter('', m), 'picked')}</div><button class="b l" data-a="newex" data-p="1">${ic('plus')}Eigene Übung anlegen</button>`, { back });
 }
-const pickDraw = () => { $('#plist').innerHTML = exRows(exFilter(pick.q, pick.m), 'picked'); };
+// Findet die Suche im gewählten Muskel nichts, sucht sie überall
+const pickDraw = () => { const l = exFilter(pick.q, pick.m); $('#plist').innerHTML = exRows(l.length || !pick.q ? l : exFilter(pick.q, ''), 'picked'); };
 I.pq = (_, el) => { pick.q = el.value; pickDraw(); };
 A.pm = d => { pick.m = d.m; $('#pchips').innerHTML = muscleChips(pick.m, 'pm'); pickDraw(); };
 A.picked = d => pick.cb(exBy(d.id));
@@ -223,16 +224,17 @@ A.saveplan = () => {
 /* ---------- Profil ---------- */
 A.profile = () => {
   const p = prof(), t = goalT();
-  openSheet('Profil', `<div id="acc">${accBox()}</div>${p.quiet ? '' : `<button class="row panel" style="display:flex" data-a="assist"><span class="g"><b>Ernährung und Unverträglichkeiten</b><span class="s">${dietLine()}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="macros"><span class="g"><b>Kalorien und Makros</b><span class="s">${nf(t.kcal, 0)} kcal, ${macLine(t)}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="goal"><span class="g"><b>Trainingsziel</b><span class="s">${sty().n}${evd() && evDays() >= 0 ? `, noch ${evDays()} Tage` : ''}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="mate"><span class="g"><b>Kochen für zwei</b><span class="s">${mate() ? `Mit ${esc(mate().n)}, ${nf(mate().kcal, 0)} kcal` : 'Ein Gericht, zwei Ziele'}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="team"><span class="g"><b>Trainingspartner</b><span class="s">${team() ? 'Euer gemeinsames Wochenziel' : 'Zusammen ein Wochenziel erreichen'}</span></span>${ic('right')}</button>`}<form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
+  openSheet('Profil', `<div id="acc">${accBox()}</div>${p.quiet ? '' : `<button class="row panel" style="display:flex" data-a="assist"><span class="g"><b>Ernährung und Unverträglichkeiten</b><span class="s">${dietLine()}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="macros"><span class="g"><b>Kalorien und Makros</b><span class="s">${nf(t.kcal, 0)} kcal, ${macLine(t)}</span></span>${ic('right')}</button>${cycCan(p) ? `<button class="row panel" style="display:flex" data-a="cycle"><span class="g"><b>Zyklus</b><span class="s">${cycNow() ? `${PH[cycNow().x.t][0]}, Woche ${cycNow().wk} von ${cycNow().x.w}` : 'Aufbau, Diät und Halten mit Zieltermin'}</span></span>${ic('right')}</button>` : ''}<button class="row panel" style="display:flex" data-a="goal"><span class="g"><b>Trainingsziel</b><span class="s">${sty().n}${evd() && evDays() >= 0 ? `, noch ${evDays()} Tage` : ''}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="mate"><span class="g"><b>Kochen für zwei</b><span class="s">${mate() ? `Mit ${esc(mate().n)}, ${nf(mate().kcal, 0)} kcal` : 'Ein Gericht, zwei Ziele'}</span></span>${ic('right')}</button><button class="row panel" style="display:flex" data-a="team"><span class="g"><b>Trainingspartner</b><span class="s">${team() ? 'Euer gemeinsames Wochenziel' : 'Zusammen ein Wochenziel erreichen'}</span></span>${ic('right')}</button>`}<form data-s="saveprofile" class="sb" style="padding:0">${bodyFields(p)}
   <div class="f2"><label>Schritte am Tag<input id="pf-st" name="stepGoal" inputmode="numeric" value="${p.stepGoal || 8000}"></label><label>Schlafziel in Stunden<input id="pf-sl" name="sleepGoal" inputmode="decimal" value="${nf((p.sleepGoal || 480) / 60)}"></label></div>
   <label>Gewicht deiner Langhantel<select id="pf-bar" name="bar">${[20, 15, 10, 7.5].map(b => `<option value="${b}" ${b === (p.bar || 20) ? 'selected' : ''}>${nf(b)} kg</option>`).join('')}</select></label>
   <label class="sw">Essen, Kalorien und Gewicht ausblenden<input type="checkbox" id="pf-q" name="quiet" ${p.quiet ? 'checked' : ''}></label>
   <button class="b w foot" style="position:static">Speichern</button></form>
-  <section><h2>Aussehen</h2><div class="seg" style="margin:0">${[['auto', 'Wie das Handy'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([v, l]) => `<button type="button" data-a="look" data-v="${v}" aria-pressed="${Look.v === v}">${l}</button>`).join('')}</div></section>
+  <section><h2>Aussehen</h2><label class="sw">Einfacher Modus<input type="checkbox" data-i="simple" ${p.simple ? 'checked' : ''}></label><p class="s">Zeigt nur das Wichtigste. Deine Daten bleiben unverändert.</p><div class="seg" style="margin:0">${[['auto', 'Wie das Handy'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([v, l]) => `<button type="button" data-a="look" data-v="${v}" aria-pressed="${Look.v === v}">${l}</button>`).join('')}</div></section>
   <section><h2>Deine Daten</h2><p class="s">${Store.mode === 'db' ? 'Deine Einträge sind privat und auf jedem Gerät da, auf dem du angemeldet bist.' : Store.mode === 'demo' ? 'Beispieldaten sind aktiv.' : acc()?.user() ? 'Deine Einträge liegen auf diesem Gerät und in deinem Konto.' : 'Deine Einträge liegen nur auf diesem Gerät.' + (window.TonnovaWeb ? ' Sichere sie ab und zu, denn mit der App werden auch sie gelöscht. <a href="datenschutz/" target="_blank" rel="noopener">Datenschutz</a>' : '')}</p>
   <div class="btns"><button class="b l" data-a="export">Daten sichern</button><label class="b l" style="cursor:pointer">Sicherung laden<input type="file" id="imp" accept=".json,application/json" data-i="import" hidden></label></div>
   ${Store.mode === 'demo' ? '<button class="b l" data-a="demooff">Beispieldaten beenden</button>' : '<button class="b l" data-a="demoon">Mit Beispieldaten ansehen</button>'}
   ${Store.mode === 'demo' ? '' : '<button class="b l" data-a="restart">Neu starten oder zurücksetzen</button>'}<claude-share></claude-share></section>
+  <button class="b l w" data-a="fb">Feedback geben</button>
   ${acc() && Store.mode !== 'demo' ? '<button class="b l w" data-a="logout">Abmelden</button>' : ''}
   <p class="s">Alle Pläne, Ziele und Hinweise in Tonnova sind unverbindliche Empfehlungen und kein ärztlicher Rat. Die App erkennt und behandelt keine Krankheiten. Kalorien nach Mifflin-St Jeor und Maximalkraft nach Epley sind Schätzungen. Sprich bei Beschwerden, Vorerkrankungen oder in der Schwangerschaft vorher mit deiner Ärztin oder deinem Arzt.</p><p class="s">Nährwerte: Max Rubner-Institut (2025), Bundeslebensmittelschlüssel 4.0, CC BY 4.0, dazu eigene Richtwerte. Markenprodukte: Open Food Facts, ODbL. Bilder: Microsoft Fluent Emoji, MIT. <a href="lizenzen/" target="_blank" rel="noopener">Lizenzen</a></p>`);
 };
