@@ -47,7 +47,7 @@ function foodRows(failed) {
 function foodSheet() {
   const pop = POP.map(id => foodBy(id)).filter(Boolean).slice(0, 12);
   openSheet('Was hast du gegessen?', `<input id="fq" type="search" data-i="fq" value="${esc(F.q || '')}" placeholder="${nf(FoodDB.count(), 0)} Lebensmittel durchsuchen" aria-label="Lebensmittel suchen" autocomplete="off" enterkeyhint="search">${mealPick()}
-  <div id="fpop" ${F.q ? 'hidden' : ''} style="display:grid;gap:18px"><div class="fav">${pop.map(f => `<button data-a="pickfood" data-id="${esc(f.id)}">${foodPic(f.n, code(f), 48)}<span>${esc(POPN[f.id] || f.n.split(',')[0])}</span></button>`).join('')}</div><div class="btns">${online() ? `<button class="b" style="flex:1 1 100%" data-a="scan">${ic('barcode')}Barcode scannen</button>` : ''}${sample ? `<button class="b l" data-a="describe">Mahlzeit beschreiben</button>` : ''}<button class="b l" data-a="quick">Nur Kalorien</button><button class="b l" data-a="newfood">Selbst anlegen</button></div></div><div class="list" id="flist">${foodRows()}</div>`);
+  <div id="fpop" ${F.q ? 'hidden' : ''} style="display:grid;gap:18px"><div class="fav">${pop.map(f => `<button data-a="pickfood" data-id="${esc(f.id)}">${foodPic(f.n, code(f), 48)}<span>${esc(POPN[f.id] || f.n.split(',')[0])}</span></button>`).join('')}</div><div class="btns">${online() ? `<button class="b" style="flex:1 1 100%" data-a="scan">${ic('barcode')}Barcode scannen</button>` : ''}<button class="b l" data-a="rest">Im Restaurant</button>${sample ? `<button class="b l" data-a="describe">Mahlzeit beschreiben</button>` : ''}<button class="b l" data-a="quick">Nur Kalorien</button><button class="b l" data-a="newfood">Selbst anlegen</button></div></div><div class="list" id="flist">${foodRows()}</div>`);
 }
 /* Markenprodukte aus Open Food Facts, nur auf Knopfdruck. Die Schnittstelle erlaubt zehn Suchen pro Minute. */
 A.brands = async () => {
@@ -110,8 +110,10 @@ A.newfood = () => openSheet('Eigenes Lebensmittel', `<form data-s="saveown" clas
 A.saveown = f => { const v = k => Core.num(f[k]) || 0; if (!f.n.trim() || !(v('k') >= 0 && v('k') <= 950) || v('p') + v('c') + v('f') > 105) return toast('Bitte prüfe die Werte je 100 g.'); const o = { id: F.code ? 'o' + F.code : uid('f'), n: f.n.trim(), k: Math.round(v('k')), p: v('p'), c: v('c'), f: v('f'), pn: 'Portion', pg: v('pg') || null, own: true }; Store.put('foods', o.id, o); A.pickfood({ id: o.id }); };
 
 /* ---------- Rezepte ---------- */
-const RTAGS = ['Passt heute', 'Eiweißreich', 'Schnell', 'Vegetarisch', 'Vegan', 'Frühstück', 'Meal Prep', 'Eigene'];
-const recTagOk = (r, t, left) => { const n = recSum(r); return !t || (t === 'Passt heute' ? n.k * myQ(r) <= Math.max(left.k, 0) : t === 'Eiweißreich' ? n.p >= 30 : t === 'Eigene' ? r.own : t === 'Vegetarisch' ? r.tags?.includes('Vegetarisch') || r.tags?.includes('Vegan') : t === 'Schnell' ? r.min <= 15 : r.tags?.includes(t)); };
+const RTAGS = ['Für dein Ziel', 'Passt heute', 'Eiweißreich', 'Schnell', 'Vegetarisch', 'Vegan', 'Frühstück', 'Meal Prep', 'Eigene'];
+const recTagOk = (r, t, left) => { const n = recSum(r); return !t || (t === 'Für dein Ziel' ? styFood(r) : t === 'Passt heute' ? n.k * myQ(r) <= Math.max(left.k, 0) : t === 'Eiweißreich' ? n.p >= 30 : t === 'Eigene' ? r.own : t === 'Vegetarisch' ? r.tags?.includes('Vegetarisch') || r.tags?.includes('Vegan') : t === 'Schnell' ? r.min <= 15 : r.tags?.includes(t)); };
+// Passt ein Rezept zum Trainingsziel? Kohlenhydrate für Ausdauer, Eiweiß für Muskeln, leicht fürs Abnehmen
+const styFood = r => { const n = Meal.nutri(r, foodBy), s = sty().food, w = r.ing.reduce((a, i) => a + (Array.isArray(i) ? i[1] : i.g || 0), 0) / (r.serv || 1); return s === 'carb' ? n.c * 4 >= n.k * .5 && n.f * 9 <= n.k * .3 : s === 'prot' ? n.p * 4 >= n.k * .26 && n.p >= 15 : s === 'light' ? n.k / w <= 1.15 && n.p * 4 >= n.k * .18 : n.veg >= 150 && n.sat * 9 <= n.k * .12; };
 const shop = () => D.main.shop?.list || [];
 V.rezepte = () => head({ einkauf: 'Einkauf', plan: 'Ernährungsplan' }[S.rec] || 'Rezepte', '', foodSeg()) + `<main class="wrap">${S.rec === 'einkauf' ? vShop() : S.rec === 'plan' ? vMeals() : vRec()}</main>`;
 const leftToday = () => { const t = dayT(), s = Core.sum(day(today()).food || []); return { k: t.kcal - s.k, p: t.p - s.p }; };

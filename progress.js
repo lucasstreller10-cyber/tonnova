@@ -1,5 +1,5 @@
 // Fortschritt: Kraft, Körper, Statistik
-V.fortschritt = () => head('Fortschritt', '', seg('prog', [['kraft', 'Kraft'], ...(prof().quiet ? [] : [['koerper', 'Körper']]), ['statistik', 'Statistik']])) + `<main class="wrap">${{ kraft: pKraft, koerper: pBody, statistik: pStats }[prof().quiet && S.prog === 'koerper' ? 'kraft' : S.prog]()}</main>`;
+V.fortschritt = () => head('Fortschritt', '', seg('prog', [['ziele', 'Ziele'], ['kraft', 'Kraft'], ...(prof().quiet ? [] : [['koerper', 'Körper']]), ['statistik', 'Statistik']])) + `<main class="wrap">${{ ziele: pZiele, kraft: pKraft, koerper: pBody, statistik: pStats }[prof().quiet && S.prog === 'koerper' ? 'kraft' : S.prog]()}</main>`;
 const range = n => Array.from({ length: n }, (_, i) => Core.addDays(today(), i - n + 1));
 
 function pKraft() {

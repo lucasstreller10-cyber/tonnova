@@ -4,14 +4,14 @@ const planWhy = p => `${{ full: 'Jeder Muskel kommt mehrmals pro Woche dran.', u
 let GO = null, GP = null;
 const gpick = (key, list, h) => `<div class="pick ${h ? 'h' : ''}" role="group">${list.map(([v, l]) => `<button type="button" data-a="gopt" data-k="${key}" data-v="${v}" aria-pressed="${String(GO[key]) === String(v)}">${l}</button>`).join('')}</div>`;
 const gchips = (key, list) => `<div class="chips wrapc">${list.map(([v, l]) => `<button type="button" class="chip" data-a="gtog" data-k="${key}" data-v="${v}" aria-pressed="${GO[key].includes(v)}">${l}</button>`).join('')}</div>`;
-A.gen = () => { const p = prof(); GO = { min: 60, lvl: strength().length > 24 ? 2 : 1, split: 'auto', focus: [], avoid: [], cardio: 0, sport: 'Laufen', mob: '', ...clone(D.main.trainopt || {}), goal: p.goal, days: p.days, eq: p.eq, seed: 0 }; drawGen(); };
+A.gen = () => { const p = prof(); GO = { min: 60, lvl: strength().length > 24 ? 2 : 1, split: 'auto', focus: [], avoid: [], cardio: 0, sport: 'Laufen', mob: '', ...clone(D.main.trainopt || {}), goal: p.goal, style: styKey(p), days: p.days, eq: p.eq, seed: 0 }; drawGen(); };
 function drawGen() {
-  openSheet('Plan nach deinen Vorgaben', `<div class="lab">Ziel${gpick('goal', Object.entries(Core.GOALS).filter(g => !prof().quiet || g[0] !== 'abnehmen'))}</div>
+  openSheet('Plan nach deinen Vorgaben', `<button class="row panel" style="display:flex" data-a="goal"><span class="g"><b>Ziel: ${STYLES[GO.style].n}</b><span class="s">${STYLES[GO.style].d}</span></span>${ic('right')}</button>
   <div class="lab">Krafttage pro Woche${gpick('days', [2, 3, 4, 5, 6].map(n => [n, n]), 1)}</div><div class="lab">Minuten pro Krafttraining${gpick('min', [30, 45, 60, 75, 90].map(n => [n, n]), 1)}</div>
   <div class="lab">Womit trainierst du?${gpick('eq', [['gym', 'Fitnessstudio'], ['kh', 'Kurzhanteln und Bank'], ['kg', 'Ohne Geräte']])}</div><div class="lab">Wie viel Erfahrung hast du?${gpick('lvl', Object.entries(Train.LEVEL))}</div>
   <div class="lab">Fokus, höchstens zwei${gchips('focus', Object.entries(Train.FOCUS).map(([k, v]) => [k, v[0]]))}</div>
-  <div class="lab">Cardio-Einheiten pro Woche dazu${gpick('cardio', [0, 1, 2, 3].map(n => [n, n || 'Keine']), 1)}<label class="s">Sportart<select data-i="gsport">${CARDIO.map(c => `<option ${c === GO.sport ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div><div class="lab">Mobility${gpick('mob', MOBOPT)}</div>
-  <div class="lab">Aufteilung${gpick('split', [['auto', 'Automatisch'], ['full', 'Ganzkörper'], ['ul', 'Ober- und Unterkörper'], ...(GO.eq === 'gym' ? [['ppl', 'Push Pull Beine']] : [])])}</div>
+  <div class="lab">Cardio-Einheiten pro Woche dazu${gpick('cardio', [0, 1, 2, 3, 4].map(n => [n, n || 'Keine']), 1)}<label class="s">Sportart<select data-i="gsport">${CARDIO.map(c => `<option ${c === GO.sport ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div><div class="lab">Mobility${gpick('mob', MOBOPT)}</div>
+  <div class="lab">Aufteilung${gpick('split', [['auto', 'Passend zum Ziel'], ['full', 'Ganzkörper'], ['ul', 'Ober- und Unterkörper'], ...(GO.eq === 'gym' ? [['ppl', 'Push Pull Beine']] : [])])}</div>
   <div class="lab">Was möchtest du schonen?${gchips('avoid', Object.entries(Train.AVOID).map(([k, v]) => [k, v[0]]))}</div><p class="s">Tonnova lässt dann Übungen weg, die diese Stelle stark fordern. Bei Schmerzen oder einer Verletzung klär vorher in einer Praxis, was dir guttut.</p>
   <div class="btns foot"><button class="b" data-a="gmake">Plan erstellen</button></div>`, { back: A.newplan });
 }
@@ -21,14 +21,14 @@ I.gsport = (_, el) => { GO.sport = el.value; };
 A.gmake = () => { GP = Train.plan(GO); if (GP.days.some(d => !d.kind && d.ex.length < 2)) return toast('Mit diesen Angaben bleiben zu wenige Übungen übrig. Schone weniger Stellen oder wähle mehr Ausstattung.'); drawGP(); };
 function drawGP() {
   const ms = Train.weekSets(GP, GO.days, exBy), top = Object.entries(ms).filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]);
-  openSheet('Dein Vorschlag', `<p class="reco"><b>Empfehlung</b><span>Unverbindlich, kein ärztlicher Rat.</span></p><div><h2>${esc(GP.name)}</h2><p class="s">${planWhy(GP)}</p></div>
+  openSheet('Dein Vorschlag', `<p class="reco"><b>Empfehlung</b><span>Unverbindlich, kein ärztlicher Rat.</span></p><div><h2>${esc(GP.name)}</h2><p class="s">${GP.split === 'ziel' ? STYLES[GO.style].d + '.' : planWhy(GP)}</p></div>
   ${GP.days.map(d => `<div class="panel"><div class="hd"><h3>${esc(d.name)}</h3><span class="s">${d.kind ? '' : 'etwa '}${minutes(d)} Min.</span></div>${d.kind ? `<p class="s">${d.kind === 'cardio' ? Train.CMODE[d.mode][2] : Train.ROUT[d.routine][1]}</p>` : `<ul class="gl">${d.warm ? '<li><span>Aufwärmen</span><span class="s">5 Min.</span></li>' : ''}${d.ex.map(e => `<li><span>${exLine(e)}</span><span class="s n">${e.sets} × ${e.lo}–${e.hi}</span></li>`).join('')}</ul>`}</div>`).join('')}
   <details><summary>Sätze pro Muskel und Woche</summary><ul class="gl">${top.map(([m, n]) => `<li><span>${MUSCLES[m]}</span><b class="n">${nf(n, 0)}</b></li>`).join('')}</ul><p class="s">Etwa 10 bis 20 Sätze gelten für den Muskelaufbau als guter Rahmen. Am Anfang reicht weniger.</p></details>
   <div class="btns foot"><button class="b" data-a="gtake">Plan übernehmen</button><button class="b l" data-a="gagain">Andere Übungen</button><button class="b l" data-a="gedit">Selbst anpassen</button></div>`, { back: drawGen });
 }
-const keepOpt = () => { const { goal, days, eq, seed, ...o } = GO; Store.put('main', 'trainopt', clone(o)); };
+const keepOpt = () => { const { goal, days, eq, seed, style, ...o } = GO; Store.put('main', 'trainopt', clone(o)); };
 A.gagain = () => { GO.seed++; GP = Train.plan(GO); drawGP(); toast('Andere Übungen eingesetzt'); };
-A.gtake = () => { keepOpt(); const old = clone(plans()), ps = clone(old); ps.list.push(clone(GP)); ps.active = GP.id; Store.put('main', 'plans', ps); closeSheet(); S.tab = 'training'; S.train = 'plan'; render(); toast('Plan übernommen', () => { Store.put('main', 'plans', old); render(1); }); };
+A.gtake = () => { keepOpt(); const old = clone(plans()), ps = clone(old); ps.list.push(clone(GP)); ps.active = GP.id; Store.put('main', 'plans', ps); closeSheet(); S.tab = 'training'; S.train = 'plan'; render(); toast(mplan()?.kind === 'auto' && !prof().quiet ? 'Plan übernommen. Essensplan auch neu erstellen?' : 'Plan übernommen', mplan()?.kind === 'auto' && !prof().quiet ? () => A.preroll() : () => { Store.put('main', 'plans', old); render(1); }, mplan()?.kind === 'auto' && !prof().quiet ? 'Ja' : 'Rückgängig'); };
 A.gedit = () => { keepOpt(); editPlan(clone(GP)); };
 
 /* ---------- Cardio und Mobility ---------- */

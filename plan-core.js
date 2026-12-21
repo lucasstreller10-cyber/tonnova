@@ -7,7 +7,27 @@ const Meal = (() => {
 pute|fl|f|0,.4,.12
 rinderhack|fl|f|0,4.2,.15
 rindersteak|fl|f|0,1.5,.14
+schwein|fl sw|f|0,.7,.14
+putenaufschnitt|fl|k|0,.5,2
 lachs|fi|f|0,2.4,.1
+raeuchertofu|so|k|1.5,1.5,1.2
+tempeh|so|k|6,1.5,.03
+mozzarella|mi la|k|0,13,.5
+frischkaese|mi la|k|0,6,.8
+harzer|mi|k|0,.3,3.4
+mischbrot|g|b|5.5,.2,1.2
+bulgur|g|v|8.5,.3,.02
+gnocchi|g ra|k|1.8,.2,1.1
+kakao||v|30,13,.05
+datteln|ra v|v|8,.1,0
+mango|v|o|1.7,.1,0
+ananas|v|o|1.4,0,0
+orange|v|o|2.2,0,0
+trauben|v|o|1.5,.1,0
+heidelbeeren|v|o|4.5,0,0
+rotkohl|v|o|2.5,0,.03
+weisskohl|v|o|3,0,.03
+rucola|v|o|1.6,.1,.07
 thunfisch|fi|v|0,.2,.9
 kabeljau|fi|f|0,.1,.2
 forelle|fi pu|f|0,1.5,.11
@@ -120,7 +140,7 @@ tamari|so|v|0,0,14
 kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|'), [fib, sat, salt] = n.split(',').map(Number); return [id, { fl: new Set(fl.split(' ').filter(Boolean)), cat, fib, sat, salt }]; }));
 
   // Ersatz, der erste verträgliche gewinnt. Leer heißt: weglassen.
-  const SWAP = { hafer: 'gfhafer', vkbrot: 'gfbrot', nudeln: 'vknudeln gfnudeln', vknudeln: 'gfnudeln', couscous: 'vkcouscous hirse', tortilla: 'maistortilla', sojasauce: 'tamari kokosaminos', reis: 'basmativk',
+  const SWAP = { mischbrot: 'gfbrot', bulgur: 'hirse quinoa', gnocchi: 'kartoffeln', raeuchertofu: 'kichererbsen', tempeh: 'kichererbsen', mozzarella: 'lffeta', frischkaese: 'lfquark sojaquark', datteln: 'banane', trauben: 'beeren', hafer: 'gfhafer', vkbrot: 'gfbrot', nudeln: 'vknudeln gfnudeln', vknudeln: 'gfnudeln', couscous: 'vkcouscous hirse', tortilla: 'maistortilla', sojasauce: 'tamari kokosaminos', reis: 'basmativk',
     milch: 'lfmilch sojadrink haferdrink reisdrink', sojadrink: 'haferdrink reisdrink', magerquark: 'lfquark sojaquark', skyr: 'lfskyr sojaquark', joghurt: 'lfjoghurt sojajoghurt', griech2: 'lfjoghurt sojajoghurt', sojajoghurt: 'joghurt lfjoghurt', huettenkaese: 'lfhuette', feta: 'lffeta', parmesan: 'hefeflocken', butter: 'margarine rapsoel', whey: 'erbsenprot',
     honig: 'ahornsirup -', ahornsirup: '-', senf: '-', zitrone: '-', petersilie: '-', walnuesse: 'mandeln sonnenkerne', mandeln: 'walnuesse sonnenkerne', cashews: 'kuerbiskerne', erdnussmus: 'tahin sonnenmus', sonnenkerne: 'kuerbiskerne', kuerbiskerne: 'sonnenkerne', kidney: 'schwarzebohnen', schwarzebohnen: 'kidney', birne: 'apfel', apfel: 'birne' };
 
@@ -188,7 +208,7 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
   const SPLIT = { 3: [.28, .38, .34, 0], 4: [.25, .33, .3, .12] }, STEP = .25, rq = v => Math.round(v / STEP) * STEP;
   function cost(items, L, ctx) {
     const s = {}; let c = 0; for (const { x, q } of items) ADD(s, x.n, q); const T = L.T;
-    c += Math.abs(s.k - T.kcal) / T.kcal * 130; c += Math.max(0, T.p - s.p) / T.p * 110; if (T.split) for (const m of ['p', 'c', 'f']) c += Math.abs(s[m] - T[m]) * (m === 'f' ? 9 : 4) / T.kcal * 240; c += Math.max(0, L.fib - s.fib) * .9 + Math.max(0, s.fib - Math.max(42, T.kcal * .018)) * 1.2; c += Math.max(0, s.salt - L.salt) * L.saltW;
+    c += Math.abs(s.k - T.kcal) / T.kcal * 130 + Math.max(0, Math.abs(s.k - T.kcal) / T.kcal - .06) * 600; c += Math.max(0, T.p - s.p) / T.p * 110; if (T.split) for (const m of ['p', 'c', 'f']) c += Math.abs(s[m] - T[m]) * (m === 'f' ? 9 : 4) / T.kcal * 240; c += Math.max(0, L.fib - s.fib) * .9 + Math.max(0, s.fib - Math.max(42, T.kcal * .018)) * 1.2; c += Math.max(0, s.salt - L.salt) * L.saltW;
     c += Math.max(0, s.sat * 9 / s.k - L.sat) * 100 * L.satW; c += Math.max(0, 500 - s.veg) / 40; c += Math.max(0, s.egg - 135) / 4; c += Math.max(0, s.c * 4 / s.k - L.carb) * 250;
     // Auch ohne eigene Verteilung nah an Kohlenhydraten und Fett bleiben. Bei Diabetes gelten die Regeln oben
     if (!T.split && L.carb > 1) c += (Math.abs(s.c - T.c) * 4 + Math.max(0, s.f - T.f) * 9) / T.kcal * 170;
@@ -219,8 +239,10 @@ kokosaminos||v|0,0,7`.split('\n').map(l => { const [id, fl, cat, n] = l.split('|
     const ctx = { used: {}, meat: 0, egg: 0, d: 0 }, days = [];
     for (let d = 0; d < 7; d++) {
       ctx.d = d; if (week) T = Ts[d]; const L = limits(o, T), dsp = T.peri ? sp.map((v, i) => v * (T.peri.around.includes(i) ? 1.22 : .84)) : sp; let best = null, bc = 1e9;
+      // Nur Gerichte, die mit einer essbaren Portion den Anteil am Tag schaffen
+      const can = by.map((l, i) => { const g = l.filter(x => x.n.k * (i === 3 ? 1.5 : 2.5) >= T.kcal * dsp[i] * .85); return g.length > 5 ? g : [...l].sort((a, b) => b.n.k - a.n.k).slice(0, 12); });
       for (let t = 0; t < 1400; t++) {
-        const items = need.map(i => { const x = by[i][Math.floor(rnd() * by[i].length)]; return { x, slot: i, q: Math.max(.5, Math.min(i === 3 ? 1.5 : 2.5, rq(T.kcal * dsp[i] / x.n.k))) }; });
+        const items = need.map(i => { const x = can[i][Math.floor(rnd() * can[i].length)]; return { x, slot: i, q: Math.max(.5, Math.min(i === 3 ? 1.5 : 2.5, rq(T.kcal * dsp[i] / x.n.k))) }; });
         tune(items, T);
         const c = cost(items, L, ctx); if (c < bc) { bc = c; best = items; }
       }

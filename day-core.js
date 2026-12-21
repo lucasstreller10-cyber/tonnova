@@ -2,10 +2,11 @@
 const Tag = (() => {
   const DEF = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
   const week = n => DEF[Math.max(1, Math.min(7, n || 3))];
-  const load = d => !d ? 0 : d.kind === 'mob' ? .2 : d.kind === 'cardio' ? .8 : /bein|unterk|ganzk/i.test(d.name) ? 1.4 : 1;
+  const load = d => !d ? 0 : d.ld ? d.ld : d.kind === 'mob' ? .2 : d.kind === 'cardio' ? .8 : /bein|unterk|ganzk/i.test(d.name) ? 1.4 : 1;
   // Kohlenhydrate wandern von Ruhetagen zu Trainingstagen, der Wochenschnitt bleibt gleich
   function targets(t, l, avg) { const lim = Math.max(-t.kcal * .1, Math.min(t.kcal * .1, t.kcal * .07 * (l - avg))), c = Math.max(50, Math.round((t.c + lim / 4) / 5) * 5), k = Math.max(t.bmr || 0, t.kcal + (c - t.c) * 4); return { ...t, c: Math.round(t.c + (k - t.kcal) / 4), kcal: Math.round(k), dc: Math.round((k - t.kcal) / 4) }; }
   const EQS = { voll: ['kh', 'ka', 'kg'], kh: ['kh', 'kg'], kg: ['kg'] }, BAR = new Set(['pullup', 'chinup', 'invrow', 'dips']);
+  const HARDX = new Set('pullup decpush deadlift boxjump broadjump jumpsquat skater burpee burpeebj mclimber nordic copenhagen onelegstand archer archerpull negpull muscleup hswall hspu pistol pistolbox lsit frog tuckfl sledpush sledpull skierg rowerg wallball sandbaglunge farmer slam'.split(' '));
   const secs = ex => ex.reduce((a, e) => a + e.sets * (40 + e.rest), 0);
   // o: min, eq ('' | voll | kh | kg), sore[], light. base: Ausstattung aus dem Profil
   function adapt(d, o, list, base = 'gym') {
@@ -14,10 +15,10 @@ const Tag = (() => {
     const make = (e, x) => ({ ...e, id: x.id, ...(x.eq === 'kg' && !x.inc ? (([lo, hi]) => ({ lo, hi }))(Train.BW[x.id] || [8, 15]) : e.lo > 15 ? { lo: 10, hi: 15 } : {}) });
     for (const e of d.ex) {
       const x = by(e.id); if (!x || sore.has(x.m)) continue; let n = { ...e };
-      if (!fits(x)) { const c = list.filter(y => y.m === x.m && !y.own && fits(y) && !used.has(y.id)).sort((a, b) => Math.abs((a.sec?.length || 0) - (x.sec?.length || 0)) - Math.abs((b.sec?.length || 0) - (x.sec?.length || 0)))[0]; if (!c) continue; n = make(e, c); used.add(c.id); swaps.push([x.id, c.id]); }
+      if (!fits(x)) { const c = list.filter(y => y.m === x.m && !y.own && fits(y) && !used.has(y.id) && !HARDX.has(y.id)).sort((a, b) => Math.abs((a.sec?.length || 0) - (x.sec?.length || 0)) - Math.abs((b.sec?.length || 0) - (x.sec?.length || 0)))[0]; if (!c) continue; n = make(e, c); used.add(c.id); swaps.push([x.id, c.id]); }
       if (x.sec?.some(m => sore.has(m)) || o.light) n.sets = Math.max(1, n.sets - 1); ex.push(n);
     }
-    for (const m of ['quad', 'brust', 'ruecken', 'hams', 'schulter', 'glutes', 'bauch']) { if (ex.length >= 3) break; if (sore.has(m) || ex.some(e => by(e.id).m === m)) continue; const c = list.find(y => y.m === m && !y.own && fits(y) && !used.has(y.id) && !['pullup', 'decpush', 'deadlift'].includes(y.id)); if (c) { used.add(c.id); ex.push(make({ sets: 3, lo: 8, hi: 12, rest: 90 }, c)); } }
+    for (const m of ['quad', 'brust', 'ruecken', 'hams', 'schulter', 'glutes', 'bauch']) { if (ex.length >= 3) break; if (sore.has(m) || ex.some(e => by(e.id).m === m)) continue; const c = list.find(y => y.m === m && !y.own && fits(y) && !used.has(y.id) && !HARDX.has(y.id)); if (c) { used.add(c.id); ex.push(make({ sets: 3, lo: 8, hi: 12, rest: 90 }, c)); } }
     let warm = d.warm || 0;
     if (o.min) { if (o.min <= 30) warm = 0; const b = (o.min - warm) * 60, cap = o.min <= 20 ? 45 : o.min <= 30 ? 60 : 90; for (const e of ex) e.rest = Math.min(e.rest, cap); while (secs(ex) > b && ex.some(e => e.sets > 2)) ex.reduce((a, c) => c.sets >= a.sets ? c : a).sets--; while (secs(ex) > b && ex.length > 2) ex.pop(); }
     const out = { ...d, ex, swaps }; warm ? out.warm = warm : delete out.warm; return out;
@@ -41,6 +42,14 @@ const Tag = (() => {
   // Aufbauwochen und danach eine leichte Woche. n: abgeschlossene Trainingswochen mit diesem Plan
   const phase = (n, lvl) => { const len = lvl === 1 ? 8 : 4, i = n % len; return { i: i + 1, len, light: i === len - 1 }; };
 
+  // Wochenrückblick: höchstens drei gute Punkte und genau eine Änderung
+  function review(x) {
+    const g = [], de = (n, d = 0) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }), h = m => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}`; if (x.n >= x.goal) g.push(`Trainingsziel erreicht: ${x.n} von ${x.goal} Einheiten.`); if (x.pr.length) g.push(x.pr.length === 1 ? 'Ein neuer Bestwert.' : `${x.pr.length} neue Bestwerte.`); if (x.pvol && x.vol > x.pvol * 1.03) g.push(`${de((x.vol / x.pvol - 1) * 100)} % mehr Gewicht bewegt als in der Woche davor.`); if (!x.quiet && x.eat >= 3 && x.p >= x.t.p * .92) g.push(`Im Schnitt ${de(x.p)} g Eiweiß am Tag, dein Ziel passt.`); if (x.sleep && x.sleep >= x.sgoal - 20) g.push(`Gut geschlafen, im Schnitt ${h(x.sleep)}.`); if (x.steps && x.steps >= x.stgoal) g.push(`Schrittziel im Schnitt erreicht: ${de(x.steps)}.`); if (!g.length) g.push(x.n ? `Du hast ${x.n === 1 ? 'einmal' : `${x.n}-mal`} trainiert. Das zählt.` : 'Du schaust hin. Damit fängt jede gute Woche an.');
+    const next = x.n < x.goal && (x.full || x.goal - x.n > 7 - x.days) ? (x.n < x.goal / 2 ? { id: 'kurz', t: 'Zwei kurze Einheiten fest eintragen', b: `Es waren ${x.n} von ${x.goal}. Nimm dir zwei Termine mit je 30 Minuten vor, mehr ist ein Bonus.` } : { id: 'eine', t: 'Eine Einheit mehr', b: `Es waren ${x.n} von ${x.goal}. Leg den schwierigsten Tag auf einen Morgen oder verkürze ihn.` }) : x.sleep && x.sleep < x.sgoal - 45 ? { id: 'schlaf', t: '30 Minuten früher ins Bett', b: `Im Schnitt waren es ${h(x.sleep)}. Schlaf bringt dir gerade mehr als eine weitere Einheit.` } : !x.quiet && x.eat >= 3 && x.p < x.t.p * .85 ? { id: 'eiweiss', t: 'Eiweiß zum Frühstück', b: `Im Schnitt waren es ${de(x.p)} von ${x.t.p} g. Skyr, Quark, Eier oder Tofu am Morgen schließen den größten Teil der Lücke.` } : x.steps && x.steps < x.stgoal * .8 ? { id: 'schritte', t: 'Täglich 15 Minuten gehen', b: `Im Schnitt waren es ${de(x.steps)} Schritte. Ein kurzer Weg nach dem Essen reicht.` } : !x.quiet && x.eat < 3 ? { id: 'essen', t: 'An drei Tagen das Essen eintragen', b: 'Dann kann Tonnova dir sagen, ob es zu deinem Ziel passt.' } : { id: 'weiter', t: 'Genau so weitermachen', b: 'Es gibt nichts zu reparieren. Steiger bei einer Übung Gewicht oder Wiederholungen.' }; return { good: g.slice(0, 3), next };
+  }
+  // Kalenderdatei nach RFC 5545, Ortszeit, zwölf Wochen lang wöchentlich
+  function ics(ev, now) { const p = n => String(n).padStart(2, '0'), day = d => d.replace(/-/g, ''), tm = m => `${p(Math.floor(m / 60) % 24)}${p(m % 60)}00`, st = `${now.getUTCFullYear()}${p(now.getUTCMonth() + 1)}${p(now.getUTCDate())}T${p(now.getUTCHours())}${p(now.getUTCMinutes())}00Z`, tx = s => s.replace(/([\\,;])/g, '\\$1'), nx = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); }; return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tonnova//DE', 'CALSCALE:GREGORIAN', ...ev.flatMap(e => ['BEGIN:VEVENT', `UID:tonnova-${e.id}-${day(e.d)}@tonnova`, `DTSTAMP:${st}`, ...(e.day ? [`DTSTART;VALUE=DATE:${day(e.d)}`, `DTEND;VALUE=DATE:${day(nx(e.d))}`] : [`DTSTART:${day(e.d)}T${tm(e.at)}`, `DURATION:PT${e.dur}M`, 'RRULE:FREQ=WEEKLY;COUNT=12']), `SUMMARY:${tx(e.n)}`, ...(e.al ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${tx(e.n)}`, `TRIGGER:-PT${e.al}M`, 'END:VALARM'] : []), 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n'); }
+
   const PANTRY = new Set(['olivenoel', 'rapsoel', 'leinoel', 'senf', 'sojasauce', 'tamari', 'honig', 'ahornsirup']);
   // Rezepte nach dem sortieren, was noch fehlt. Ein vorhandener Ersatz zählt als da.
   function fridge(recipes, have, swap) {
@@ -50,5 +59,5 @@ const Tag = (() => {
   const plates = (qa, qb, total) => { const a = Math.round(qa / (qa + qb) * 100); return { a, b: 100 - a, ga: Math.round(total * qa / (qa + qb) / 5) * 5, gb: Math.round(total * qb / (qa + qb) / 5) * 5 }; };
   // Prüfziffer von EAN-8, UPC-A und EAN-13
   const ean = s => { s = String(s).replace(/\D/g, ''); if (s.length === 12) s = '0' + s; if (![8, 13].includes(s.length)) return null; const c = [...s].reverse().reduce((a, x, i) => a + x * (i % 2 ? 3 : 1), 0); return c % 10 ? null : s; };
-  return { week, load, targets, adapt, tired, need, timing, phase, fridge, plates, ean, EQS };
+  return { week, load, targets, adapt, tired, need, timing, phase, review, ics, fridge, plates, ean, EQS };
 })();

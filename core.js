@@ -88,12 +88,13 @@ const Core = (() => {
     const tdee = p.need ? p.need.v + (bmr - p.need.bmr) * 1.4 : bmr * (p.act || 1.4) + (p.days || 3) * 40;
     const bmi = p.kg / (p.cm / 100) ** 2;
     const noCut = !!p.noCut || (p.goal === 'abnehmen' && (p.age < 18 || bmi < 20));
-    const f = noCut ? 1 : { muskel: 1.1, kraft: 1.05, abnehmen: 0.83, fit: 1 }[p.goal] || 1;
+    const sty = typeof STYLES === 'undefined' ? null : STYLES[p.style];
+    const f = noCut ? 1 : sty ? sty.f : { muskel: 1.1, kraft: 1.05, abnehmen: 0.83, fit: 1 }[p.goal] || 1;
     // Zielgewicht mit Tempo in Prozent des Körpergewichts pro Woche. Erreicht heißt: Gewicht halten
     const dir = p.aim ? Math.sign(p.aim.kg - p.kg) : 0, near = p.aim && Math.abs(p.aim.kg - p.kg) < .5, aim = p.aim && !(noCut && dir < 0) && !p.noCut && p.age >= 18, delta = aim && !near ? dir * p.aim.pace / 100 * p.kg * 1100 : 0;
     const kcal = Math.round(Math.max(aim ? Math.max(tdee * .75, Math.min(tdee * 1.2, tdee + delta)) : tdee * f, bmr) / 10) * 10;
     const ref = Math.min(p.kg, 25 * (p.cm / 100) ** 2 + 0.25 * Math.max(0, p.kg - 25 * (p.cm / 100) ** 2));
-    const pr = Math.round(ref * (p.lowP ? 0.8 : p.goal === 'fit' ? 1.6 : p.goal === 'abnehmen' || delta < 0 ? 2 : 1.8) / 5) * 5;
+    const pr = Math.round(ref * (p.lowP ? 0.8 : sty && !(delta < 0) ? sty.pr : p.goal === 'fit' ? 1.6 : p.goal === 'abnehmen' || delta < 0 ? 2 : 1.8) / 5) * 5;
     const fat = Math.round(Math.max(ref * 0.9, kcal * 0.25 / 9) / 5) * 5;
     const carb = Math.max(50, Math.round((kcal - pr * 4 - fat * 9) / 4 / 5) * 5);
     return { kcal, p: pr, c: carb, f: fat, bmr: Math.round(bmr), tdee: Math.round(tdee), noCut, bmi: r1(bmi), ...(aim && { wk: near ? 0 : r1((Math.max(tdee * .75, Math.min(tdee * 1.2, tdee + delta), bmr) - tdee) / 1100 * 100) / 100 }) };

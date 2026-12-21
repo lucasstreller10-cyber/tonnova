@@ -42,7 +42,7 @@ function finishFlow() {
   const f = FW, now = Date.now(), lost = f.lost + (f.paused ? now - f.paused : 0); hideFlow();
   if (f.then) { const d = plan()?.days.find(x => x.id === f.then); return d ? startWorkout(todayVer(d)) : render(1); }
   const planned = Train.length(f.blocks) * 1000, end = Math.min(now, f.start + lost + planned + 6e4), id = 'w' + f.start, w = { id, date: Core.iso(new Date(f.start)), start: f.start, end: Math.max(f.start + 6e4, end - lost), name: f.day.name, ...(f.day.kind === 'mob' ? { mob: true } : { cardio: true }), ...(f.day.id && { planId: f.planId, dayId: f.day.id }) };
-  Store.put('workouts', id, w, 0); beep(1); say('Geschafft'); render();
+  Store.put('workouts', id, w, 0); mCheck(); beep(1); say('Geschafft'); render();
   openSheet('Geschafft!', `<div style="display:flex;align-items:center;gap:18px"><img class="fi" src="img/konfetti.webp" width="84" height="84" alt=""><p>${esc(w.name)}, ${Math.max(1, Math.round((w.end - w.start) / 6e4))} Minuten.</p></div>${w.cardio ? `<label>Strecke in km<input data-i="fkm" data-id="${id}" inputmode="decimal" placeholder="optional"></label>` : ''}<label>Notiz<textarea data-i="wnote" data-id="${id}" placeholder="Wie lief es?" style="min-height:80px"></textarea></label><button class="b w" data-a="sheetclose">Fertig</button>`);
 }
-I.fkm = (d, el) => { const w = D.workouts[d.id], km = Core.num(el.value); if (w) { const n = clone(w); km > 0 && km < 500 ? n.km = km : delete n.km; Store.put('workouts', d.id, n, 700); } };
+I.fkm = (d, el) => { const w = D.workouts[d.id], km = Core.num(el.value); if (w) { const n = clone(w); km > 0 && km < 500 ? n.km = km : delete n.km; Store.put('workouts', d.id, n, 700); clearTimeout(I.fkm.t); I.fkm.t = setTimeout(() => { const m = mCheck(); if (m.length) toast(`Meilenstein geschafft: ${mName(m[0])}`); }, 1500); } };
