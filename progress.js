@@ -15,6 +15,16 @@ function pKraft() {
 }
 I.xsel = (_, el) => { S.xsel = el.value; render(1); };
 
+// Einzelne Messungen, jede lässt sich antippen oder löschen
+const kgList = pts => { const l = [...pts].reverse(), sh = S.kgall ? l : l.slice(0, 5); return `<h3>Messungen</h3><div class="list">${sh.map(x => `<div class="row"><button class="g" data-a="kgedit" data-d="${x.date}" style="text-align:left"><b>${nf(x.y)} kg</b><span class="s">${dRel(x.date)}</span></button><button class="icb" data-a="kgdel" data-d="${x.date}" aria-label="${nf(x.y)} kg vom ${dShort(x.date)} löschen">${ic('trash')}</button></div>`).join('')}</div>${l.length > 5 && !S.kgall ? `<button class="b l" data-a="kgall">Alle ${l.length} anzeigen</button>` : ''}`; };
+A.kgall = () => { S.kgall = true; render(1); };
+A.kgedit = d => { A.weigh(); const v = day(d.d); $('#w-date').value = d.d; $('#w-kg').value = v.kg ? nf(v.kg) : ''; $('#w-waist').value = v.waist || ''; };
+A.kgdel = d => {
+  const old = clone(D.days[d.d]), was = prof().kg, v = clone(old), latest = !Object.keys(D.days).some(k => k > d.d && D.days[k].kg); delete v.kg; Store.put('days', d.d, Object.keys(v).length ? v : null);
+  const k = Object.keys(D.days).filter(k => D.days[k].kg).sort().at(-1); if (latest && k) saveProfile({ kg: D.days[k].kg });
+  render(1); toast('Messung gelöscht', () => { Store.put('days', d.d, old); if (prof().kg !== was) saveProfile({ kg: was }); render(1); });
+};
+
 function pBody() {
   const from = Core.addDays(today(), -89), pts = Object.keys(D.days).filter(k => D.days[k].kg && k >= from).sort().map(k => ({ date: k, y: D.days[k].kg })), wa = Object.keys(D.days).filter(k => D.days[k].waist && k >= from).sort().map(k => ({ date: k, y: D.days[k].waist }));
   const avg = pts.map((p, i) => { const l = pts.slice(0, i + 1).filter(q => Core.diffDays(q.date, p.date) < 7); return Core.r1(l.reduce((a, q) => a + q.y, 0) / l.length); });
@@ -22,7 +32,7 @@ function pBody() {
   const mean = (a, k) => { const v = a.filter(x => x.y > 0); return v.length ? v.reduce((s, x) => s + x.y, 0) / v.length : 0; }, p = prof();
   return `<div class="two"><section><div class="hd"><h2>Gewicht</h2><button class="t" data-a="weigh">Eintragen</button></div>
   ${pts.length ? `<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><b>${nf(avg.at(-1))} kg</b><small>Schnitt der letzten 7 Tage</small></div><div><b>${tr == null ? 'Folgt' : `${tr >= 0 ? '+' : '−'}${nf(Math.abs(tr))} kg`}</b><small>Trend pro Woche</small></div></div>` : '<p class="s">Trag dein Gewicht ein paarmal pro Woche ein, dann siehst du den Trend ohne Tagesschwankungen.</p>'}
-  ${pts.length > 1 ? chart('cw', lineChart(pts, { avg }), 210) + `<p class="s">Punkte sind einzelne Messungen, die Linie ist der 7-Tage-Schnitt.</p>` + asTable(['Tag', 'kg'], [...pts].reverse().map(x => [dShort(x.date), nf(x.y)])) : ''}
+  ${pts.length > 1 ? chart('cw', lineChart(pts, { avg }), 210) + `<p class="s">Punkte sind einzelne Messungen, die Linie ist der 7-Tage-Schnitt.</p>` : ''}${pts.length ? kgList(pts) : ''}
   ${wa.length > 1 ? `<h3>Bauchumfang</h3>${chart('cwa', lineChart(wa, { unit: 'cm' }), 170)}` : ''}</section>
   <div style="display:grid;gap:30px"><section><div class="hd"><h2>Schlaf</h2><button class="t" data-a="health">Eintragen</button></div>${mean(sl) ? `<p>Im Schnitt <b>${Core.fmtMin(mean(sl) * 60)}</b>, Ziel ${Core.fmtMin(p.sleepGoal || 480)}</p>${chart('cs', barChart(sl, { unit: 'Stunden', d: 1, col: 'pro', target: (p.sleepGoal || 480) / 60 }), 170)}` : '<p class="s">Noch keine Schlafdaten. Tippe auf „Eintragen“ oder füge mehrere Tage aus deiner Uhr-App ein.</p>'}</section>
   <section><div class="hd"><h2>Schritte</h2><button class="t" data-a="health">Eintragen</button></div>${mean(st) ? `<p>Im Schnitt <b>${nf(mean(st), 0)}</b>, Ziel ${nf(p.stepGoal || 8000, 0)}</p>${chart('cst', barChart(st, { unit: 'Schritte', col: 'fat', target: p.stepGoal || 8000, fmt: v => nf(v, 0) }), 170)}` : '<p class="s">Noch keine Schritte eingetragen.</p>'}</section></div></div>`;

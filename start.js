@@ -86,7 +86,7 @@ function finishStart() {
   ready = { p, o, pl, mp, t, care, sick, quiet, m }; render(); scrollTo(0, 0);
 }
 const emptyWeek = () => ({ kind: 'own', days: emptyDays(), at: today() });
-function saveStart(p, pl, o, mp) { const re = S.redo; S.redo = false; Store.put('main', 'profile', p); if (pl && (re || !plans().list.length)) Store.put('main', 'plans', { list: [...clone(plans().list), pl], active: pl.id }); if (re) { S.cd = S.cw = null; if (cyc()) Store.put('main', 'cycle', null); } if (o) Store.put('main', 'diet', o); if (mp) savePlan(mp); if (!p.quiet) setDay(today(), { kg: p.kg }); try { localStorage.removeItem('eisenzeit:entwurf'); } catch {} WZ = null; ready = null; S.pd = null; }
+function saveStart(p, pl, o, mp) { const re = S.redo; S.redo = false; Store.put('main', 'profile', p); if (pl && (re || !plans().list.length)) Store.put('main', 'plans', { list: [...clone(plans().list), pl], active: pl.id }); if (re) { S.cd = S.cw = null; if (cyc()) Store.put('main', 'cycle', null); } if (o) Store.put('main', 'diet', o); if (mp) savePlan(mp); /* Die Angabe bei der Einrichtung ist keine Messung und gehört nicht in den Verlauf */ if (!p.quiet && re && p.kg !== lastKg()) setDay(today(), { kg: p.kg }); try { localStorage.removeItem('eisenzeit:entwurf'); } catch {} WZ = null; ready = null; S.pd = null; }
 function vReady() {
   const { p, o, pl, mp, t, care, sick, quiet, m } = ready, fit = r => o ? Meal.adapt(r, Meal.ban(o)) : r;
   return page(`<h1 style="font-size:clamp(28px,8vw,38px)">${quiet ? 'Danke, dass du das sagst' : m.train === 'mit' || m.essen === 'mit' ? 'Euer gemeinsamer Plan' : 'Unsere Empfehlung für dich'}</h1>${quiet ? '' : RECO(o?.co.length || sick)}
