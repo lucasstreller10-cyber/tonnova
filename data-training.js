@@ -80,7 +80,7 @@ const EXERCISES = [
   ['deadbug', 'Dead Bug', 'bauch', [], 'kg', 0, 'Unterer Rücken bleibt am Boden, Arm und Gegenbein langsam strecken.']
 ].map(([id, name, m, sec, eq, inc, cue]) => ({ id, name, m, sec, eq, inc, cue }));
 
-const CARDIO = ['Laufen', 'Radfahren', 'Gehen', 'Rudern', 'Crosstrainer', 'Schwimmen', 'Treppensteiger', 'Seilspringen'];
+const CARDIO = ['Laufen', 'Radfahren', 'Gehen', 'Rudern', 'Crosstrainer', 'Schwimmen', 'Treppensteiger', 'Seilspringen', 'Laufband', 'Ergometer', 'Air Bike', 'SkiErg', 'Wandern', 'Nordic Walking', 'Boxen', 'Tanzen', 'Inlineskaten', 'Langlauf', 'Aqua-Jogging'];
 
 // Trainingstage je Ausstattung: [Übung, Sätze, Wdh. von, Wdh. bis, Pause in Sekunden]
 const DAYS = {
